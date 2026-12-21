@@ -1,0 +1,37 @@
+{
+  "stops": [
+    {
+      "distance": 18,
+      "global_stop_id": "vic:rail:NME",
+      "location_type": 0,
+      "route_type": 2,
+      "stop_lat": -37.9412,
+      "stop_lon": 144.9021,
+      "stop_name": "North Melbourne",
+      "raw_stop_id": "vic:rail:NME",
+      "rt_stop_id": "vic:rail:NME"
+    },
+    {
+      "distance": 22,
+      "global_stop_id": "1:57001",
+      "location_type": 0,
+      "route_type": 3,
+      "stop_lat": -37.80876,
+      "stop_lon": 144.94698,
+      "stop_name": "Stop 1",
+      "raw_stop_id": "other-tram",
+      "rt_stop_id": "other-tram"
+    },
+    {
+      "distance": 30,
+      "global_stop_id": "1:24101",
+      "location_type": 0,
+      "route_type": 4,
+      "stop_lat": -37.80910,
+      "stop_lon": 144.94740,
+      "stop_name": "Dryburgh St",
+      "raw_stop_id": "bus-241",
+      "rt_stop_id": "bus-241"
+    }
+  ]
+}

@@ -1,0 +1,178 @@
+{
+  "route_departures": [
+    {
+      "global_route_id": "vic:rail:upfield",
+      "global_stop_id": "vic:rail:NME",
+      "route_short_name": "Upfield",
+      "route_long_name": "Upfield Line",
+      "route_type": 2,
+      "merged_itineraries": [
+        {
+          "direction_id": 0,
+          "itineraries": [
+            {
+              "direction_id": 0,
+              "headsign": "Flinders Street",
+              "internal_itinerary_id": "train-in"
+            }
+          ],
+          "schedule_items": [
+            {
+              "internal_itinerary_id": "train-in",
+              "departure_time": 1766282460,
+              "scheduled_departure_time": 1766282400,
+              "arrival_time": 1766282460,
+              "scheduled_arrival_time": 1766282400,
+              "is_cancelled": false,
+              "is_real_time": true,
+              "rt_updated_at": 1766282280,
+              "wheelchair_accessible": 1
+            },
+            {
+              "internal_itinerary_id": "train-in",
+              "departure_time": 1766283000,
+              "scheduled_departure_time": 1766283000,
+              "arrival_time": 1766283000,
+              "scheduled_arrival_time": 1766283000,
+              "is_cancelled": false,
+              "is_real_time": true,
+              "rt_updated_at": 1766282280,
+              "wheelchair_accessible": 1
+            }
+          ]
+        },
+        {
+          "direction_id": 1,
+          "itineraries": [
+            {
+              "direction_id": 1,
+              "headsign": "Upfield",
+              "internal_itinerary_id": "train-out"
+            }
+          ],
+          "schedule_items": [
+            {
+              "internal_itinerary_id": "train-out",
+              "departure_time": 1766282700,
+              "scheduled_departure_time": 1766282700,
+              "arrival_time": 1766282700,
+              "scheduled_arrival_time": 1766282700,
+              "is_cancelled": false,
+              "is_real_time": true,
+              "rt_updated_at": 1766282280,
+              "wheelchair_accessible": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "global_route_id": "vic:tram:57",
+      "global_stop_id": "1:57001",
+      "route_short_name": "57",
+      "route_long_name": "West Maribyrnong - Flinders Street Station",
+      "route_type": 3,
+      "merged_itineraries": [
+        {
+          "direction_id": 0,
+          "itineraries": [
+            {
+              "direction_id": 0,
+              "headsign": "Flinders Street Station",
+              "internal_itinerary_id": "tram-in"
+            }
+          ],
+          "schedule_items": [
+            {
+              "internal_itinerary_id": "tram-in",
+              "departure_time": 1766282340,
+              "scheduled_departure_time": 1766282400,
+              "arrival_time": 1766282340,
+              "scheduled_arrival_time": 1766282400,
+              "is_cancelled": false,
+              "is_real_time": true,
+              "rt_updated_at": 1766282280,
+              "wheelchair_accessible": 1
+            },
+            {
+              "internal_itinerary_id": "tram-in",
+              "departure_time": 1766282700,
+              "scheduled_departure_time": 1766282700,
+              "arrival_time": 1766282700,
+              "scheduled_arrival_time": 1766282700,
+              "is_cancelled": true,
+              "is_real_time": true,
+              "rt_updated_at": 1766282280,
+              "wheelchair_accessible": 1
+            },
+            {
+              "internal_itinerary_id": "tram-in",
+              "departure_time": 1766282880,
+              "scheduled_departure_time": 1766282880,
+              "arrival_time": 1766282880,
+              "scheduled_arrival_time": 1766282880,
+              "is_cancelled": false,
+              "is_real_time": true,
+              "rt_updated_at": 1766282280,
+              "wheelchair_accessible": 1
+            }
+          ]
+        },
+        {
+          "direction_id": 1,
+          "itineraries": [
+            {
+              "direction_id": 1,
+              "headsign": "West Maribyrnong",
+              "internal_itinerary_id": "tram-out"
+            }
+          ],
+          "schedule_items": [
+            {
+              "internal_itinerary_id": "tram-out",
+              "departure_time": 1766282520,
+              "scheduled_departure_time": 1766282520,
+              "arrival_time": 1766282520,
+              "scheduled_arrival_time": 1766282520,
+              "is_cancelled": false,
+              "is_real_time": true,
+              "rt_updated_at": 1766282280,
+              "wheelchair_accessible": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "global_route_id": "vic:bus:241",
+      "global_stop_id": "1:24101",
+      "route_short_name": "241",
+      "route_long_name": "North Melbourne Station - Yarra Bend Park",
+      "route_type": 4,
+      "merged_itineraries": [
+        {
+          "direction_id": 0,
+          "itineraries": [
+            {
+              "direction_id": 0,
+              "headsign": "North Melbourne Station",
+              "internal_itinerary_id": "bus-in"
+            }
+          ],
+          "schedule_items": [
+            {
+              "internal_itinerary_id": "bus-in",
+              "departure_time": 1766282580,
+              "scheduled_departure_time": 1766282700,
+              "arrival_time": 1766282580,
+              "scheduled_arrival_time": 1766282700,
+              "is_cancelled": false,
+              "is_real_time": false,
+              "wheelchair_accessible": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

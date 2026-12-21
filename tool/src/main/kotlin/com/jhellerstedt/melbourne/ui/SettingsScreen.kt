@@ -97,7 +97,7 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
                         }
                     }
                     LightText(
-                        text = "Weather from the Bureau of Meteorology. Timetables from Transport Victoria GTFS, CC BY 4.0. GPS stays on the phone; BOM is contacted for the current point.",
+                        text = "Weather from the Bureau of Meteorology. Timetables from Transport Victoria GTFS, CC BY 4.0. Realtime departures from Transit when this install has a key. GPS stays on the phone; BOM and Transit are contacted for the current point.",
                         variant = LightTextVariant.Detail,
                         modifier = Modifier.padding(top = 1f.gridUnitsAsDp()),
                     )

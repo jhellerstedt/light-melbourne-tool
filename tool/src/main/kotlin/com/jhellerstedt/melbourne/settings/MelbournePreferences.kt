@@ -9,4 +9,6 @@ object MelbournePreferences {
     val HOME_BUS_ROUTE = stringPreferencesKey("home_bus_route")
     val DIRECTION = stringPreferencesKey("direction")
     val TRANSIT_CACHE = stringPreferencesKey("transit_cache")
+    val TRANSIT_QUOTA = stringPreferencesKey("transit_quota")
+    val TRANSIT_STOP_MAP = stringPreferencesKey("transit_stop_map")
 }
