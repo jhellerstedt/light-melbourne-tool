@@ -17,7 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import com.jhellerstedt.melbourne.gtfs.SqliteTransitStore
+import com.jhellerstedt.melbourne.gtfs.SharedTransitStore
 import com.jhellerstedt.melbourne.gtfs.TravelDirection
 import com.thelightphone.sdk.InitialScreen
 import com.thelightphone.sdk.LightScreen
@@ -35,7 +35,6 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 @InitialScreen
 class HomeScreen(sealedActivity: SealedLightActivity) :
@@ -46,14 +45,11 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
 
     override fun createViewModel(): HomeViewModel {
         val filesDir = lightContext.filesDir
-        val gzipBytes = lazy { lightContext.readAsset("gtfs/melbourne-metro.bin") }
         return HomeViewModel(
             dataStore = lightContext.dataStore,
             openStore = {
                 withContext(Dispatchers.IO) {
-                    val dbFile = File(filesDir, "gtfs/melbourne-metro.db")
-                    SqliteTransitStore.ensureUnpacked(gzipBytes.value, dbFile)
-                    SqliteTransitStore.open(dbFile)
+                    SharedTransitStore.open(filesDir, lightContext::openAsset)
                 }
             },
         )

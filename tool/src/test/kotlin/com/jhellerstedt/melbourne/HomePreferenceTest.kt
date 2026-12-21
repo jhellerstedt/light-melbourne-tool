@@ -58,6 +58,32 @@ class HomePreferenceTest {
     }
 
     @Test
+    fun homeTrainPreferenceDoesNotLoadTripsForEveryStation() {
+        val nearest = TransitStop(1, "near", "Near station", -37.8001, 144.9600, TransitMode.Train, true)
+        val home = TransitStop(2, "vic:rail:ALP", "Alphington", -37.8020, 144.9600, TransitMode.Train, true)
+        val otherOnLine = TransitStop(3, "vic:rail:JOL", "Jolimont", -37.8160, 144.9600, TransitMode.Train, true)
+        val inner = MemoryTransitStore(
+            flinders = flinders,
+            flindersStopIdx = 99,
+            stops = listOf(nearest, home, otherOnLine),
+            routes = listOf(TransitRoute(7, "hurstbridge", "Hurstbridge", "Hurstbridge Line", TransitMode.Train)),
+            services = listOf(weekdayService()),
+            trips = listOf(
+                trip(1, 7, intArrayOf(2, 3, 99)),
+            ),
+        )
+        val store = CountingTransitStore(inner)
+        val chosen = chooseStop(
+            store,
+            TransitMode.Train,
+            here,
+            HomePreferences(trainStationId = "vic:rail:ALP"),
+        )
+        assertEquals("vic:rail:ALP", chosen?.stop?.stopId)
+        assertEquals(0, store.tripsServingCalls)
+    }
+
+    @Test
     fun emptyHomeSettingUsesTrueNearest() {
         val nearest = TransitStop(1, "near", "Near stop", -37.8001, 144.9600, TransitMode.Bus, true)
         val other = TransitStop(2, "other", "Other stop", -37.8010, 144.9600, TransitMode.Bus, true)

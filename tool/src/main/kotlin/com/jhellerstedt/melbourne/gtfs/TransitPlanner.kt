@@ -45,10 +45,10 @@ private fun trainHomeCandidates(
     if (homeStationId.isNullOrBlank()) return emptyList()
     val homeStop = store.boardableStops(TransitMode.Train).firstOrNull { it.stopId == homeStationId }
         ?: return emptyList()
-    val homeRoutes = store.routesForStation(homeStop.stopIdx)
-    if (homeRoutes.isEmpty()) return emptyList()
+    val sharedStations = store.stationsOnSharedRoutes(homeStop.stopIdx)
+    if (sharedStations.isEmpty()) return emptyList()
     return store.boardableStops(TransitMode.Train)
-        .filter { stop -> store.routesForStation(stop.stopIdx).any { it in homeRoutes } }
+        .filter { stop -> stop.stopIdx in sharedStations }
         .map { RankedStop(it, Geo.distanceMeters(here, it.latLon())) }
 }
 

@@ -325,6 +325,7 @@ class SealedLightContext(internal val androidContext: Context) {
     val connectivity: LightConnectivity by lazy { LightConnectivity(androidContext) }
     val textEntry: LightTextEntry by lazy { LightTextEntry(androidContext) }
     fun readAsset(path: String): ByteArray = androidContext.assets.open(path).use { it.readBytes() }
+    fun openAsset(path: String): java.io.InputStream = androidContext.assets.open(path)
 }
 /**
  * Wrapper class to pass around an instance of LightActivity without exposing it to

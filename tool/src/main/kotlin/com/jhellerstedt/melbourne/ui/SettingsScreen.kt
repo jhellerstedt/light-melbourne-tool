@@ -10,7 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import com.jhellerstedt.melbourne.gtfs.SqliteTransitStore
+import com.jhellerstedt.melbourne.gtfs.SharedTransitStore
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightBarButton
@@ -27,7 +27,6 @@ import com.thelightphone.sdk.ui.lightClickable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 class SettingsScreen(sealedActivity: SealedLightActivity) :
     LightScreen<Unit, SettingsViewModel>(sealedActivity) {
@@ -37,14 +36,11 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
 
     override fun createViewModel(): SettingsViewModel {
         val filesDir = lightContext.filesDir
-        val gzipBytes = lazy { lightContext.readAsset("gtfs/melbourne-metro.bin") }
         return SettingsViewModel(
             dataStore = lightContext.dataStore,
             openStore = {
                 withContext(Dispatchers.IO) {
-                    val dbFile = File(filesDir, "gtfs/melbourne-metro.db")
-                    SqliteTransitStore.ensureUnpacked(gzipBytes.value, dbFile)
-                    SqliteTransitStore.open(dbFile)
+                    SharedTransitStore.open(filesDir, lightContext::openAsset)
                 }
             },
         )

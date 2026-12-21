@@ -6,7 +6,6 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.LocalDate
-import java.util.zip.GZIPInputStream
 
 class SqliteTransitStore private constructor(
     private val db: SQLiteDatabase,
@@ -16,9 +15,12 @@ class SqliteTransitStore private constructor(
     private val stopsByIdx: Map<Int, TransitStop> = loadStops()
     private val routesByIdx: Map<Int, TransitRoute> = loadRoutes()
     private val servicesByIdx: Map<Int, GtfsService> = loadServices()
-    private val tripsCache = mutableMapOf<Int, List<PatternTrip>>()
+    private val patternStops = mutableMapOf<Int, IntArray>()
+    private var cachedStopIdx: Int? = null
+    private var cachedTrips: List<PatternTrip> = emptyList()
     private val routeStopsCache = mutableMapOf<Int, Set<Int>>()
     private val stationRoutesCache = mutableMapOf<Int, Set<Int>>()
+    private val sharedStationsCache = mutableMapOf<Int, Set<Int>>()
 
     override fun boardableStops(mode: TransitMode): List<TransitStop> =
         stopsByIdx.values.filter { it.mode == mode && it.boardable }
@@ -32,15 +34,23 @@ class SqliteTransitStore private constructor(
 
     override fun service(serviceIdx: Int): GtfsService = servicesByIdx.getValue(serviceIdx)
 
-    override fun tripsServing(stopIdx: Int): List<PatternTrip> =
-        tripsCache.getOrPut(stopIdx) { queryTripsServing(stopIdx) }
+    override fun tripsServing(stopIdx: Int): List<PatternTrip> {
+        if (cachedStopIdx == stopIdx) return cachedTrips
+        val trips = queryTripsServing(stopIdx)
+        cachedStopIdx = stopIdx
+        cachedTrips = trips
+        return trips
+    }
 
     override fun stopsForRoute(routeIdx: Int): Set<Int> =
         routeStopsCache.getOrPut(routeIdx) { queryStopsForRoute(routeIdx) }
 
     override fun routesForStation(stopIdx: Int): Set<Int> =
-        stationRoutesCache.getOrPut(stopIdx) {
-            tripsServing(stopIdx).map { it.routeIdx }.toSet()
+        stationRoutesCache.getOrPut(stopIdx) { queryRoutesForStation(stopIdx) }
+
+    override fun stationsOnSharedRoutes(stopIdx: Int): Set<Int> =
+        sharedStationsCache.getOrPut(stopIdx) {
+            routesForStation(stopIdx).flatMap { stopsForRoute(it) }.toSet()
         }
 
     fun close() {
@@ -60,14 +70,15 @@ class SqliteTransitStore private constructor(
             arrayOf(stopIdx.toString()),
         ).use { cursor ->
             while (cursor.moveToNext()) {
+                val patternIdx = cursor.getInt(3)
                 trips += PatternTrip(
                     tripIdx = cursor.getInt(0),
                     routeIdx = cursor.getInt(1),
                     serviceIdx = cursor.getInt(2),
-                    patternIdx = cursor.getInt(3),
+                    patternIdx = patternIdx,
                     headsign = cursor.getString(4),
                     departures = unpackInts(cursor.getBlob(5)),
-                    stopIdxs = unpackInts(cursor.getBlob(6)),
+                    stopIdxs = patternStops.getOrPut(patternIdx) { unpackInts(cursor.getBlob(6)) },
                 )
             }
         }
@@ -78,10 +89,11 @@ class SqliteTransitStore private constructor(
         val stops = mutableSetOf<Int>()
         db.rawQuery(
             """
-            SELECT DISTINCT ps.stop_idx
-            FROM trips t
-            JOIN pattern_stops ps ON ps.pattern_idx = t.pattern_idx
-            WHERE t.route_idx = ?
+            SELECT DISTINCT stop_idx
+            FROM pattern_stops
+            WHERE pattern_idx IN (
+                SELECT DISTINCT pattern_idx FROM trips WHERE route_idx = ?
+            )
             """.trimIndent(),
             arrayOf(routeIdx.toString()),
         ).use { cursor ->
@@ -90,6 +102,24 @@ class SqliteTransitStore private constructor(
             }
         }
         return stops
+    }
+
+    private fun queryRoutesForStation(stopIdx: Int): Set<Int> {
+        val routes = mutableSetOf<Int>()
+        db.rawQuery(
+            """
+            SELECT DISTINCT t.route_idx
+            FROM pattern_stops ps
+            JOIN trips t ON t.pattern_idx = ps.pattern_idx
+            WHERE ps.stop_idx = ?
+            """.trimIndent(),
+            arrayOf(stopIdx.toString()),
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                routes += cursor.getInt(0)
+            }
+        }
+        return routes
     }
 
     private fun loadStops(): Map<Int, TransitStop> {
@@ -195,14 +225,6 @@ class SqliteTransitStore private constructor(
                 ),
                 flindersStopIdx = flindersIdx,
             )
-        }
-
-        fun ensureUnpacked(gzipBytes: ByteArray, dbFile: File) {
-            if (dbFile.isFile && dbFile.length() > 0L) return
-            dbFile.parentFile?.mkdirs()
-            GZIPInputStream(gzipBytes.inputStream()).use { input ->
-                dbFile.outputStream().use { output -> input.copyTo(output) }
-            }
         }
     }
 }

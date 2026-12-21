@@ -36,6 +36,36 @@ class MemoryTransitStore(
 
     override fun routesForStation(stopIdx: Int): Set<Int> =
         tripsServing(stopIdx).map { it.routeIdx }.toSet()
+
+    override fun stationsOnSharedRoutes(stopIdx: Int): Set<Int> {
+        val homeRoutes = routesForStation(stopIdx)
+        return stops.filter { stop ->
+            routesForStation(stop.stopIdx).any { it in homeRoutes }
+        }.map { it.stopIdx }.toSet()
+    }
+}
+
+class CountingTransitStore(
+    private val inner: TransitStore,
+) : TransitStore {
+    var tripsServingCalls: Int = 0
+        private set
+
+    override val flinders get() = inner.flinders
+    override val flindersStopIdx get() = inner.flindersStopIdx
+    override fun boardableStops(mode: TransitMode) = inner.boardableStops(mode)
+    override fun stop(stopIdx: Int) = inner.stop(stopIdx)
+    override fun routes(mode: TransitMode) = inner.routes(mode)
+    override fun route(routeIdx: Int) = inner.route(routeIdx)
+    override fun service(serviceIdx: Int) = inner.service(serviceIdx)
+    override fun stopsForRoute(routeIdx: Int) = inner.stopsForRoute(routeIdx)
+    override fun routesForStation(stopIdx: Int) = inner.routesForStation(stopIdx)
+    override fun stationsOnSharedRoutes(stopIdx: Int) = inner.stationsOnSharedRoutes(stopIdx)
+
+    override fun tripsServing(stopIdx: Int): List<com.jhellerstedt.melbourne.gtfs.PatternTrip> {
+        tripsServingCalls += 1
+        return inner.tripsServing(stopIdx)
+    }
 }
 
 fun weekdayService(idx: Int = 1): GtfsService = GtfsService(

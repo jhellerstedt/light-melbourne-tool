@@ -63,4 +63,5 @@ interface TransitStore {
     fun tripsServing(stopIdx: Int): List<PatternTrip>
     fun stopsForRoute(routeIdx: Int): Set<Int>
     fun routesForStation(stopIdx: Int): Set<Int>
+    fun stationsOnSharedRoutes(stopIdx: Int): Set<Int>
 }
