@@ -402,7 +402,7 @@ class HomeViewModel(
             globalStopId = modes.train.stop?.stopId?.let(stopIdMap::globalId),
             homeRouteShortName = null,
             direction = direction,
-            destinationName = null,
+            destinationName = trainDestination(modes.train.lineLabel, direction),
             now = now,
         )
         val tramRoute = modes.tram.routeLabel?.substringBefore(" ")
@@ -429,6 +429,14 @@ class HomeViewModel(
             modes = DirectionModes(train.board, tram.board, bus.board),
             live = train.live || tram.live || bus.live,
         )
+    }
+
+    private fun trainDestination(lineLabel: String?, direction: TravelDirection): String? {
+        if (direction == TravelDirection.Inbound) return "Flinders Street"
+        return lineLabel
+            ?.removeSuffix(" Line")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
     }
 
     private suspend fun persistTransitState() {

@@ -59,6 +59,8 @@ class RealtimeTransitTest {
         val tram = TransitStop(2, "missing-tram", "Stop 1", -37.80876, 144.94698, TransitMode.Tram, true)
         assertEquals("vic:rail:NME", TransitStopMapper.map(train, stops))
         assertEquals("1:57001", TransitStopMapper.map(tram, stops))
+        val bus = TransitStop(3, "bus-241", "Dryburgh St", -37.80910, 144.94740, TransitMode.Bus, true)
+        assertEquals("1:24101", TransitStopMapper.map(bus, stops))
         val far = tram.copy(latitude = -38.5, longitude = 145.5)
         assertNull(TransitStopMapper.map(far, stops))
     }
@@ -171,6 +173,17 @@ class RealtimeTransitTest {
         )
         assertTrue(outbound.live)
         assertEquals(listOf("8 min", "14 min"), outbound.board.times)
+        val inbound = RealtimeBoardMerger.overlay(
+            scheduled = scheduled,
+            departures = parsed,
+            globalStopId = "vic:rail:NME",
+            homeRouteShortName = null,
+            direction = TravelDirection.Inbound,
+            destinationName = "Flinders Street",
+            now = now,
+        )
+        assertTrue(inbound.live)
+        assertEquals(listOf("4 min", "13 min"), inbound.board.times)
     }
 
     @Test

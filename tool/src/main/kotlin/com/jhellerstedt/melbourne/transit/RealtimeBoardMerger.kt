@@ -25,7 +25,7 @@ object RealtimeBoardMerger {
         if (globalStopId.isNullOrBlank()) return MergedModeBoard(scheduled, live = false)
         val matching = departures.filter { departure ->
             departure.globalStopId == globalStopId &&
-                (departure.routeType == null || departure.routeType == scheduled.mode.code) &&
+                scheduled.mode.matchesTransitRouteType(departure.routeType) &&
                 (homeRouteShortName.isNullOrBlank() || departure.routeShortName.equals(homeRouteShortName, ignoreCase = true))
         }
         val liveItems = matching.flatMap { it.items }

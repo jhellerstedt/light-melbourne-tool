@@ -71,7 +71,7 @@
       "global_stop_id": "1:57001",
       "route_short_name": "57",
       "route_long_name": "West Maribyrnong - Flinders Street Station",
-      "route_type": 3,
+      "route_type": 0,
       "merged_itineraries": [
         {
           "direction_id": 0,
@@ -148,7 +148,7 @@
       "global_stop_id": "1:24101",
       "route_short_name": "241",
       "route_long_name": "North Melbourne Station - Yarra Bend Park",
-      "route_type": 4,
+      "route_type": 3,
       "merged_itineraries": [
         {
           "direction_id": 0,

@@ -49,12 +49,12 @@ object TransitStopMapper {
     fun map(stop: TransitStop, nearby: List<NearbyTransitStop>): String? {
         nearby.firstOrNull { candidate ->
             candidate.rawStopId == stop.stopId &&
-                (candidate.routeType == null || candidate.routeType == stop.mode.code)
+                stop.mode.matchesTransitRouteType(candidate.routeType)
         }?.let { return it.globalStopId }
 
         return nearby
             .filter { candidate ->
-                candidate.routeType == null || candidate.routeType == stop.mode.code
+                stop.mode.matchesTransitRouteType(candidate.routeType)
             }
             .map { candidate ->
                 candidate to Geo.distanceMeters(

@@ -6,6 +6,16 @@ enum class TransitMode(val code: Int) {
     Train(2),
     Tram(3),
     Bus(4),
+    ;
+
+    fun matchesTransitRouteType(routeType: Int?): Boolean {
+        if (routeType == null) return true
+        return routeType in when (this) {
+            Train -> setOf(1, 2)
+            Tram -> setOf(0, 5)
+            Bus -> setOf(3, 11)
+        }
+    }
 }
 
 data class TransitStop(
