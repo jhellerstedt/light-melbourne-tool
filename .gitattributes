@@ -1,2 +1,6 @@
+<<<<<<< HEAD
 # Auto detect text files and perform LF normalization
 * text=auto
+=======
+trust-format/** text eol=lf
+>>>>>>> upstream/main
