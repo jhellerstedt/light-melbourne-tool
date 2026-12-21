@@ -1,0 +1,245 @@
+package com.jhellerstedt.melbourne.ui
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.lifecycle.viewModelScope
+import com.jhellerstedt.melbourne.geo.LatLon
+import com.jhellerstedt.melbourne.gtfs.HomePreferences
+import com.jhellerstedt.melbourne.gtfs.ModeBoard
+import com.jhellerstedt.melbourne.gtfs.TransitMode
+import com.jhellerstedt.melbourne.gtfs.TransitStore
+import com.jhellerstedt.melbourne.gtfs.TravelDirection
+import com.jhellerstedt.melbourne.gtfs.displayStopName
+import com.jhellerstedt.melbourne.gtfs.planModeBoard
+import com.jhellerstedt.melbourne.location.GpsFix
+import com.jhellerstedt.melbourne.location.LocationFixes
+import com.jhellerstedt.melbourne.location.awaitFreshGpsFix
+import com.jhellerstedt.melbourne.location.hasFineLocationPermission
+import com.jhellerstedt.melbourne.location.releaseLocationUpdates
+import com.jhellerstedt.melbourne.location.requestLocationUpdates
+import com.jhellerstedt.melbourne.settings.MelbournePreferences
+import com.jhellerstedt.melbourne.weather.BomWeatherClient
+import com.jhellerstedt.melbourne.weather.MelbourneWeather
+import com.jhellerstedt.melbourne.weather.UnitSystem
+import com.jhellerstedt.melbourne.weather.formatRainChance
+import com.jhellerstedt.melbourne.weather.formatTemperature
+import com.jhellerstedt.melbourne.weather.formatUv
+import com.jhellerstedt.melbourne.weather.formatWindKmh
+import com.jhellerstedt.melbourne.weather.unitSystemFromStorage
+import com.thelightphone.sdk.LightViewModel
+import com.thelightphone.sdk.SimpleLightScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+private val MELBOURNE = ZoneId.of("Australia/Melbourne")
+
+data class HomeUiState(
+    val updating: Boolean = true,
+    val locationUnavailable: Boolean = false,
+    val permissionNeeded: Boolean = false,
+    val units: UnitSystem = UnitSystem.Metric,
+    val direction: TravelDirection = TravelDirection.Inbound,
+    val currentTemp: String = "—",
+    val currentWind: String = "—",
+    val nextHourTemp: String = "—",
+    val rainLine: String = "3hr = — rain",
+    val uvLine: String = "UV —",
+    val windLine: String = "wind —",
+    val trainName: String = "—",
+    val trainTimes: List<String> = listOf("-", "-"),
+    val tramRoute: String = "tram",
+    val tramStop: String = "—",
+    val tramTimes: List<String> = listOf("-", "-"),
+    val busRoute: String = "bus",
+    val busStop: String = "—",
+    val busTimes: List<String> = listOf("-", "-"),
+    val status: String? = null,
+)
+
+class HomeViewModel(
+    private val dataStore: DataStore<Preferences>,
+    private val openStore: suspend () -> TransitStore,
+    private val weatherClient: BomWeatherClient = BomWeatherClient(),
+    private val awaitFix: suspend () -> GpsFix? = { awaitFreshGpsFix() },
+    private val permissionGranted: suspend () -> Boolean = { hasFineLocationPermission() },
+) : LightViewModel<Unit>() {
+    private val _uiState = MutableStateFlow(HomeUiState())
+    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    private var store: TransitStore? = null
+    private var leaseJob: Job? = null
+    private var refreshJob: Job? = null
+
+    override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
+        super.onScreenShow(screen)
+        startLease()
+        refresh(force = true)
+    }
+
+    override fun onScreenHide(screen: SimpleLightScreen<Unit>) {
+        super.onScreenHide(screen)
+        leaseJob?.cancel()
+        leaseJob = null
+        viewModelScope.launch {
+            withContext(NonCancellable) { releaseLocationUpdates() }
+        }
+    }
+
+    fun toggleDirection() {
+        val next = if (_uiState.value.direction == TravelDirection.Inbound) {
+            TravelDirection.Outbound
+        } else {
+            TravelDirection.Inbound
+        }
+        _uiState.update { it.copy(direction = next) }
+        viewModelScope.launch(Dispatchers.IO) {
+            dataStore.edit { it[MelbournePreferences.DIRECTION] = next.name }
+            val fix = lastFix ?: return@launch
+            recomputeTransit(fix)
+        }
+    }
+
+    fun refresh(force: Boolean = true) {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    updating = true,
+                    locationUnavailable = false,
+                    status = "updating",
+                    currentTemp = "—",
+                    trainTimes = listOf("-", "-"),
+                    tramTimes = listOf("-", "-"),
+                    busTimes = listOf("-", "-"),
+                )
+            }
+            if (!permissionGranted()) {
+                _uiState.update {
+                    it.copy(updating = false, permissionNeeded = true, status = "location permission needed")
+                }
+                return@launch
+            }
+            _uiState.update { it.copy(permissionNeeded = false) }
+            val fix = withContext(Dispatchers.IO) { awaitFix() }
+            if (fix == null) {
+                lastFix = null
+                _uiState.update {
+                    it.copy(
+                        updating = false,
+                        locationUnavailable = true,
+                        status = "location unavailable",
+                    )
+                }
+                return@launch
+            }
+            lastFix = fix
+            loadPreferences()
+            withContext(Dispatchers.IO) {
+                recomputeTransit(fix)
+                recomputeWeather(fix)
+            }
+            _uiState.update { it.copy(updating = false, locationUnavailable = false, status = null) }
+        }
+    }
+
+    private var lastFix: GpsFix? = null
+
+    private fun startLease() {
+        if (leaseJob?.isActive == true) return
+        leaseJob = viewModelScope.launch {
+            while (isActive) {
+                runCatching { requestLocationUpdates() }
+                delay(LocationFixes.RENEW_INTERVAL)
+            }
+        }
+    }
+
+    private suspend fun loadPreferences() {
+        val prefs = dataStore.data.first()
+        val units = unitSystemFromStorage(prefs[MelbournePreferences.UNITS])
+        val direction = when (prefs[MelbournePreferences.DIRECTION]) {
+            TravelDirection.Outbound.name -> TravelDirection.Outbound
+            else -> TravelDirection.Inbound
+        }
+        _uiState.update { it.copy(units = units, direction = direction) }
+    }
+
+    private suspend fun recomputeTransit(fix: GpsFix) {
+        val transit = store ?: openStore().also { store = it }
+        val prefs = dataStore.data.first()
+        val home = HomePreferences(
+            trainStationId = prefs[MelbournePreferences.HOME_TRAIN_STATION],
+            tramRouteId = prefs[MelbournePreferences.HOME_TRAM_ROUTE],
+            busRouteId = prefs[MelbournePreferences.HOME_BUS_ROUTE],
+        )
+        val now = ZonedDateTime.now(MELBOURNE)
+        val here = LatLon(fix.latitude, fix.longitude)
+        val direction = _uiState.value.direction
+        val train = planModeBoard(transit, TransitMode.Train, here, home, direction, now.toLocalDate(), now.toLocalTime())
+        val tram = planModeBoard(transit, TransitMode.Tram, here, home, direction, now.toLocalDate(), now.toLocalTime())
+        val bus = planModeBoard(transit, TransitMode.Bus, here, home, direction, now.toLocalDate(), now.toLocalTime())
+        _uiState.update {
+            it.copy(
+                trainName = train.stop?.let(::displayStopName) ?: "—",
+                trainTimes = train.times,
+                tramRoute = tram.routeLabel ?: "tram",
+                tramStop = tram.stop?.let(::displayStopName) ?: "—",
+                tramTimes = tram.times,
+                busRoute = bus.routeLabel ?: "bus",
+                busStop = bus.stop?.let(::displayStopName) ?: "—",
+                busTimes = bus.times,
+            )
+        }
+    }
+
+    private suspend fun recomputeWeather(fix: GpsFix) {
+        val weather = runCatching {
+            weatherClient.fetch(fix.latitude, fix.longitude)
+        }.getOrNull()
+        applyWeather(weather, _uiState.value.units)
+    }
+
+    private fun applyWeather(weather: MelbourneWeather?, units: UnitSystem) {
+        if (weather == null) {
+            _uiState.update {
+                it.copy(
+                    currentTemp = "—",
+                    currentWind = "—",
+                    nextHourTemp = "—",
+                    rainLine = "3hr = — rain",
+                    uvLine = "UV —",
+                    windLine = "wind —",
+                )
+            }
+            return
+        }
+        _uiState.update {
+            it.copy(
+                currentTemp = weather.currentTempC?.let { temp -> formatTemperature(temp, units) } ?: "—",
+                currentWind = weather.currentWindMps?.let { wind -> formatWindKmh(wind, units) } ?: "—",
+                nextHourTemp = weather.nextHourTempC?.let { temp -> formatTemperature(temp, units) } ?: "—",
+                rainLine = "3hr = ${weather.rainChance3hPercent?.let(::formatRainChance) ?: "—"} rain",
+                uvLine = "UV ${weather.uvClearSky?.let(::formatUv) ?: "—"}",
+                windLine = "wind ${weather.nextHourWindMps?.let { wind -> formatWindKmh(wind, units) } ?: "—"}",
+            )
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        weatherClient.close()
+    }
+}

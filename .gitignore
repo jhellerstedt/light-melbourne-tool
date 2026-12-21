@@ -54,3 +54,9 @@ __pycache__/
 
 ### Signing keys ###
 /signer/keys/
+/keystore.properties
+
+### Generated GTFS unzip ###
+/tool/src/main/assets/gtfs/*.db
+/tool/src/main/assets/gtfs/*.db.gz
+

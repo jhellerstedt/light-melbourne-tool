@@ -1,0 +1,43 @@
+package com.jhellerstedt.melbourne.weather
+
+import kotlin.math.roundToInt
+
+enum class UnitSystem {
+    Metric,
+    Imperial,
+}
+
+fun unitSystemFromStorage(value: String?): UnitSystem = when (value) {
+    "imperial" -> UnitSystem.Imperial
+    else -> UnitSystem.Metric
+}
+
+fun UnitSystem.storageValue(): String = when (this) {
+    UnitSystem.Metric -> "metric"
+    UnitSystem.Imperial -> "imperial"
+}
+
+fun UnitSystem.displayLabel(): String = when (this) {
+    UnitSystem.Metric -> "Metric"
+    UnitSystem.Imperial -> "Imperial"
+}
+
+fun formatTemperature(celsius: Double, units: UnitSystem): String {
+    val value = when (units) {
+        UnitSystem.Metric -> celsius
+        UnitSystem.Imperial -> celsius * 9.0 / 5.0 + 32.0
+    }
+    return "${value.roundToInt()}°"
+}
+
+fun formatWindKmh(metersPerSecond: Double, units: UnitSystem): String {
+    val kmh = metersPerSecond * 3.6
+    return when (units) {
+        UnitSystem.Metric -> "${kmh.roundToInt()}kph"
+        UnitSystem.Imperial -> "${(kmh * 0.621371).roundToInt()}mph"
+    }
+}
+
+fun formatRainChance(percent: Double): String = "${percent.roundToInt()}%"
+
+fun formatUv(code: Double): String = code.roundToInt().toString()
