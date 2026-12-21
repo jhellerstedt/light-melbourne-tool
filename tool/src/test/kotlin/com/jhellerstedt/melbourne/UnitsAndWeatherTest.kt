@@ -3,8 +3,8 @@ package com.jhellerstedt.melbourne
 import com.jhellerstedt.melbourne.weather.UnitSystem
 import com.jhellerstedt.melbourne.weather.assembleWeather
 import com.jhellerstedt.melbourne.weather.formatTemperature
-import com.jhellerstedt.melbourne.weather.formatWeatherLine
 import com.jhellerstedt.melbourne.weather.formatWindKmh
+import com.jhellerstedt.melbourne.weather.weatherCells
 import com.jhellerstedt.melbourne.weather.parseHourly
 import com.jhellerstedt.melbourne.weather.parseObservation
 import com.jhellerstedt.melbourne.weather.parsePlaceSearch
@@ -21,8 +21,14 @@ class UnitsAndWeatherTest {
         assertEquals("95°", formatTemperature(35.0, UnitSystem.Imperial))
         assertEquals("20kph", formatWindKmh(20.0 / 3.6, UnitSystem.Metric))
         assertEquals("12mph", formatWindKmh(20.0 / 3.6, UnitSystem.Imperial))
-        assertEquals("now: 36°  0mm  15kph  UV 13", formatWeatherLine("now", "36°", "0mm", "15kph", "13"))
-        assertEquals("3hr: 36°  6%  11kph  UV 11", formatWeatherLine("3hr", "36°", "6%", "11kph", "11"))
+        assertEquals(
+            listOf("36°", "0mm", "15kph", "UV 13"),
+            weatherCells("36°", "0mm", "15kph", "13").values(),
+        )
+        assertEquals(
+            listOf("36°", "6%", "11kph", "UV 11"),
+            weatherCells("36°", "6%", "11kph", "11").values(),
+        )
     }
 
     @Test

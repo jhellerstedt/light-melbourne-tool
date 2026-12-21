@@ -44,10 +44,23 @@ fun formatRainMm(millimetres: Double): String = "${millimetres.roundToInt()}mm"
 
 fun formatUv(code: Double): String = code.roundToInt().toString()
 
-fun formatWeatherLine(
-    prefix: String,
+data class WeatherCells(
+    val temp: String,
+    val rain: String,
+    val wind: String,
+    val uv: String,
+) {
+    fun values(): List<String> = listOf(temp, rain, wind, uv)
+}
+
+fun weatherCells(
     temp: String?,
     rain: String?,
     wind: String?,
     uv: String?,
-): String = "$prefix: ${temp ?: "—"}  ${rain ?: "—"}  ${wind ?: "—"}  UV ${uv ?: "—"}"
+): WeatherCells = WeatherCells(
+    temp = temp ?: "—",
+    rain = rain ?: "—",
+    wind = wind ?: "—",
+    uv = "UV ${uv ?: "—"}",
+)

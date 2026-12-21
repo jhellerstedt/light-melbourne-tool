@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -19,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.jhellerstedt.melbourne.gtfs.SharedTransitStore
 import com.jhellerstedt.melbourne.gtfs.TravelDirection
+import com.jhellerstedt.melbourne.weather.WeatherCells
 import com.thelightphone.sdk.InitialScreen
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
@@ -142,18 +144,48 @@ private fun WeatherBox(state: HomeUiState) {
             .padding(bottom = 0.75f.gridUnitsAsDp()),
         verticalArrangement = Arrangement.spacedBy(0.25f.gridUnitsAsDp()),
     ) {
-        WeatherLine(state.nowLine)
-        WeatherLine(state.forecastLine)
+        WeatherLine("now:", state.nowWeather)
+        WeatherLine("3hr:", state.forecastWeather)
     }
 }
 
 @Composable
-private fun WeatherLine(text: String) {
-    LightText(
-        text = text,
-        variant = LightTextVariant.Copy,
+private fun WeatherLine(prefix: String, cells: WeatherCells) {
+    Row(
         modifier = Modifier.fillMaxWidth(),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LightText(
+            text = prefix,
+            variant = LightTextVariant.Copy,
+            modifier = Modifier.width(4.2f.gridUnitsAsDp()),
+            maxLines = 1,
+        )
+        LightText(
+            text = cells.temp,
+            variant = LightTextVariant.Copy,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+        )
+        LightText(
+            text = cells.rain,
+            variant = LightTextVariant.Copy,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+        )
+        LightText(
+            text = cells.wind,
+            variant = LightTextVariant.Copy,
+            modifier = Modifier.weight(1.25f),
+            maxLines = 1,
+        )
+        LightText(
+            text = cells.uv,
+            variant = LightTextVariant.Copy,
+            modifier = Modifier.weight(1.25f),
+            maxLines = 1,
+        )
+    }
 }
 
 @Composable

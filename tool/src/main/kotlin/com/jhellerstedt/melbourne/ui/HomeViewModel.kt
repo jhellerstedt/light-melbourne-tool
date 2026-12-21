@@ -27,8 +27,9 @@ import com.jhellerstedt.melbourne.weather.formatRainChance
 import com.jhellerstedt.melbourne.weather.formatRainMm
 import com.jhellerstedt.melbourne.weather.formatTemperature
 import com.jhellerstedt.melbourne.weather.formatUv
-import com.jhellerstedt.melbourne.weather.formatWeatherLine
+import com.jhellerstedt.melbourne.weather.WeatherCells
 import com.jhellerstedt.melbourne.weather.formatWindKmh
+import com.jhellerstedt.melbourne.weather.weatherCells
 import com.jhellerstedt.melbourne.weather.parseObservationStations
 import com.jhellerstedt.melbourne.weather.unitSystemFromStorage
 import com.thelightphone.sdk.LightViewModel
@@ -56,8 +57,8 @@ data class HomeUiState(
     val permissionNeeded: Boolean = false,
     val units: UnitSystem = UnitSystem.Metric,
     val direction: TravelDirection = TravelDirection.Inbound,
-    val nowLine: String = "now: —  —  —  UV —",
-    val forecastLine: String = "3hr: —  —  —  UV —",
+    val nowWeather: WeatherCells = weatherCells(null, null, null, null),
+    val forecastWeather: WeatherCells = weatherCells(null, null, null, null),
     val trainName: String = "—",
     val trainTimes: List<String> = listOf("-", "-"),
     val tramRoute: String = "tram",
@@ -299,23 +300,21 @@ class HomeViewModel(
         if (weather == null) {
             _uiState.update {
                 it.copy(
-                    nowLine = "now: —  —  —  UV —",
-                    forecastLine = "3hr: —  —  —  UV —",
+                    nowWeather = weatherCells(null, null, null, null),
+                    forecastWeather = weatherCells(null, null, null, null),
                 )
             }
             return
         }
         _uiState.update {
             it.copy(
-                nowLine = formatWeatherLine(
-                    prefix = "now",
+                nowWeather = weatherCells(
                     temp = weather.currentTempC?.let { value -> formatTemperature(value, units) },
                     rain = weather.currentRainMm?.let(::formatRainMm),
                     wind = weather.currentWindMps?.let { value -> formatWindKmh(value, units) },
                     uv = weather.currentUvClearSky?.let(::formatUv),
                 ),
-                forecastLine = formatWeatherLine(
-                    prefix = "3hr",
+                forecastWeather = weatherCells(
                     temp = weather.nextHourTempC?.let { value -> formatTemperature(value, units) },
                     rain = weather.rainChance3hPercent?.let(::formatRainChance),
                     wind = weather.nextHourWindMps?.let { value -> formatWindKmh(value, units) },
