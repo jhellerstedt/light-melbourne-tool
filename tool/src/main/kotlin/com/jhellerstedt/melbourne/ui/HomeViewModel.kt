@@ -60,12 +60,13 @@ data class HomeUiState(
     val nowWeather: WeatherCells = weatherCells(null, null, null, null),
     val forecastWeather: WeatherCells = weatherCells(null, null, null, null),
     val trainName: String = "—",
+    val trainLine: String = "",
     val trainTimes: List<String> = listOf("-", "-"),
     val tramRoute: String = "tram",
-    val tramStop: String = "—",
+    val tramStop: String = "",
     val tramTimes: List<String> = listOf("-", "-"),
     val busRoute: String = "bus",
-    val busStop: String = "—",
+    val busStop: String = "",
     val busTimes: List<String> = listOf("-", "-"),
     val status: String? = null,
 )
@@ -242,12 +243,13 @@ class HomeViewModel(
         val bus = planModeBoard(transit, TransitMode.Bus, here, home, direction, now.toLocalDate(), now.toLocalTime())
         return CachedTransitBoard(
             trainName = train.stop?.let(::displayStopName) ?: "—",
+            trainLine = train.lineLabel.orEmpty(),
             trainTimes = train.times,
             tramRoute = tram.routeLabel ?: "tram",
-            tramStop = tram.stop?.let(::displayStopName) ?: "—",
+            tramStop = tram.lineLabel.orEmpty(),
             tramTimes = tram.times,
             busRoute = bus.routeLabel ?: "bus",
-            busStop = bus.stop?.let(::displayStopName) ?: "—",
+            busStop = bus.lineLabel.orEmpty(),
             busTimes = bus.times,
         )
     }
@@ -278,6 +280,7 @@ class HomeViewModel(
         _uiState.update {
             it.copy(
                 trainName = board.trainName,
+                trainLine = board.trainLine,
                 trainTimes = board.trainTimes,
                 tramRoute = board.tramRoute,
                 tramStop = board.tramStop,

@@ -50,6 +50,7 @@ data class ModeBoard(
     val stop: TransitStop?,
     val routeLabel: String?,
     val times: List<String>,
+    val lineLabel: String? = null,
 )
 
 interface TransitStore {

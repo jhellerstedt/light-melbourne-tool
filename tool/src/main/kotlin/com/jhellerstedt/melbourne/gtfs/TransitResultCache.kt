@@ -24,6 +24,7 @@ data class CachedTransitBoard(
     val busRoute: String,
     val busStop: String,
     val busTimes: List<String>,
+    val trainLine: String = "",
 )
 
 private data class CacheEntry(
@@ -148,6 +149,7 @@ class TransitResultCache(
 
 private fun kotlinx.serialization.json.JsonObjectBuilder.putBoard(prefix: String, board: CachedTransitBoard) {
     put("${prefix}TrainName", board.trainName)
+    put("${prefix}TrainLine", board.trainLine)
     put("${prefix}TrainTimes", board.trainTimes.joinToString("|"))
     put("${prefix}TramRoute", board.tramRoute)
     put("${prefix}TramStop", board.tramStop)
@@ -161,6 +163,7 @@ private fun JsonObject.readBoard(prefix: String): CachedTransitBoard? {
     val trainName = string("${prefix}TrainName") ?: return null
     return CachedTransitBoard(
         trainName = trainName,
+        trainLine = string("${prefix}TrainLine").orEmpty(),
         trainTimes = string("${prefix}TrainTimes").orEmpty().split("|").ifEmpty { listOf("-", "-") },
         tramRoute = string("${prefix}TramRoute") ?: "tram",
         tramStop = string("${prefix}TramStop") ?: "—",

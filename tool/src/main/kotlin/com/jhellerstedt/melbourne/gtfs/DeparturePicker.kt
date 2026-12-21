@@ -10,22 +10,18 @@ fun pickDepartures(
     date: LocalDate,
     time: LocalTime,
     limit: Int = 2,
+    home: HomePreferences = HomePreferences(),
+    routeIdx: Int? = null,
 ): List<UpcomingDeparture> {
     val nowSeconds = time.toSecondOfDay()
     val yesterday = date.minusDays(1)
     val found = mutableListOf<UpcomingDeparture>()
 
     for (trip in store.tripsServing(stop.stopIdx)) {
+        if (routeIdx != null && trip.routeIdx != routeIdx) continue
         val boardingIndex = trip.stopIdxs.indexOf(stop.stopIdx)
         if (boardingIndex < 0) continue
-        val coords = trip.stopIdxs.map { store.stop(it).latLon() }
-        val tripDirection = classifyTripDirection(
-            stopCoordinates = coords,
-            boardingIndex = boardingIndex,
-            flinders = store.flinders,
-            flindersStopIndexes = setOf(store.flindersStopIdx),
-            stopIndexes = trip.stopIdxs.toList(),
-        )
+        val tripDirection = classifyDepartureDirection(store, stop, trip, boardingIndex, home)
         if (!tripDirection.matches(direction)) continue
 
         val departureSeconds = trip.departures[boardingIndex]
@@ -47,6 +43,27 @@ fun pickDepartures(
     }
 
     return found.sortedBy { it.minutesUntil }.take(limit)
+}
+
+private fun classifyDepartureDirection(
+    store: TransitStore,
+    stop: TransitStop,
+    trip: PatternTrip,
+    boardingIndex: Int,
+    home: HomePreferences,
+): TripDirection {
+    if (stop.mode != TransitMode.Train) {
+        val endsDirection = classifyRouteEndDirection(store, trip, home)
+        if (endsDirection != TripDirection.Unclassified) return endsDirection
+    }
+    val coords = trip.stopIdxs.map { store.stop(it).latLon() }
+    return classifyTripDirection(
+        stopCoordinates = coords,
+        boardingIndex = boardingIndex,
+        flinders = store.flinders,
+        flindersStopIndexes = setOf(store.flindersStopIdx),
+        stopIndexes = trip.stopIdxs.toList(),
+    )
 }
 
 fun minutesUntilDeparture(

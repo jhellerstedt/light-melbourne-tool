@@ -83,17 +83,16 @@ fun planModeBoard(
         formatDepartureMinutes(departures.getOrNull(0)?.minutesUntil),
         formatDepartureMinutes(departures.getOrNull(1)?.minutesUntil),
     )
+    val routeIdx = departures.firstOrNull()?.trip?.routeIdx
+        ?: preferredRouteIdx(store, mode, boarded.first, home)
     val routeLabel = when (mode) {
         TransitMode.Train -> null
-        TransitMode.Tram, TransitMode.Bus -> {
-            val routeIdx = departures.firstOrNull()?.trip?.routeIdx
-                ?: preferredRouteIdx(store, mode, boarded.first, home)
-            routeIdx?.let { idx ->
-                val route = store.route(idx)
-                val short = route.shortName.ifBlank { route.longName }
-                val suffix = if (mode == TransitMode.Tram) "tram" else "bus"
-                "$short $suffix"
-            }
+        TransitMode.Tram, TransitMode.Bus -> routeIdx?.let { idx -> routeTitle(store, mode, idx) }
+    }
+    val lineLabel = when (mode) {
+        TransitMode.Train -> routeIdx?.let { idx -> trainLineName(store.route(idx)) }
+        TransitMode.Tram, TransitMode.Bus -> routeIdx?.let { idx ->
+            destinationName(store, idx, home, direction)
         }
     }
     return ModeBoard(
@@ -101,6 +100,7 @@ fun planModeBoard(
         stop = boarded.first,
         routeLabel = routeLabel,
         times = times,
+        lineLabel = lineLabel,
     )
 }
 
@@ -114,7 +114,8 @@ private fun stopWithDepartures(
     date: LocalDate,
     time: LocalTime,
 ): Pair<TransitStop, List<UpcomingDeparture>> {
-    val first = pickDepartures(store, chosen.stop, direction, date, time, limit = 2)
+    val chosenRouteIdx = routeFilterIdx(store, mode, chosen.stop, home)
+    val first = pickDepartures(store, chosen.stop, direction, date, time, limit = 2, home = home, routeIdx = chosenRouteIdx)
     if (first.isNotEmpty()) return chosen.stop to first
 
     val nearest = nearestBoardableStop(store, mode, here) ?: chosen
@@ -136,14 +137,41 @@ private fun stopWithDepartures(
         .filter { it.stop.stopIdx != chosen.stop.stopIdx }
         .sortedBy { it.distanceMeters }
 
+    var bestStop: TransitStop? = null
+    var bestDepartures: List<UpcomingDeparture> = emptyList()
     for (candidate in alternatives) {
-        val departures = pickDepartures(store, candidate.stop, direction, date, time, limit = 2)
-        if (departures.isNotEmpty()) return candidate.stop to departures
+        val departures = pickDepartures(
+            store,
+            candidate.stop,
+            direction,
+            date,
+            time,
+            limit = 2,
+            home = home,
+            routeIdx = routeFilterIdx(store, mode, candidate.stop, home),
+        )
+        if (departures.isEmpty()) continue
+        val bestMinutes = bestDepartures.firstOrNull()?.minutesUntil
+        if (bestMinutes == null || departures.first().minutesUntil < bestMinutes) {
+            bestStop = candidate.stop
+            bestDepartures = departures
+        }
     }
+    if (bestStop != null) return bestStop to bestDepartures
     return chosen.stop to first
 }
 
 private const val OPPOSITE_PLATFORM_METERS = 120.0
+
+private fun routeFilterIdx(
+    store: TransitStore,
+    mode: TransitMode,
+    stop: TransitStop,
+    home: HomePreferences,
+): Int? {
+    if (mode == TransitMode.Train) return null
+    return preferredRouteIdx(store, mode, stop, home)
+}
 
 private fun preferredRouteIdx(
     store: TransitStore,
