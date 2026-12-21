@@ -43,3 +43,11 @@ fun formatRainChance(percent: Double): String = "${percent.roundToInt()}%"
 fun formatRainMm(millimetres: Double): String = "${millimetres.roundToInt()}mm"
 
 fun formatUv(code: Double): String = code.roundToInt().toString()
+
+fun formatWeatherLine(
+    prefix: String,
+    temp: String?,
+    rain: String?,
+    wind: String?,
+    uv: String?,
+): String = "$prefix: ${temp ?: "—"}  ${rain ?: "—"}  ${wind ?: "—"}  UV ${uv ?: "—"}"

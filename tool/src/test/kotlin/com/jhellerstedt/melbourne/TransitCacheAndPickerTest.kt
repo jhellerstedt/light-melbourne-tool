@@ -19,6 +19,22 @@ class TransitCacheAndPickerTest {
     }
 
     @Test
+    fun sameLocationKeepsInboundAndOutboundBoardsSeparately() {
+        val cache = TransitResultCache()
+        val inbound = sampleBoard("North Melbourne")
+        val outbound = sampleBoard("North Melbourne").copy(
+            trainTimes = listOf("8 min", "18 min"),
+            tramTimes = listOf("3 min", "11 min"),
+            busTimes = listOf("9 min", "21 min"),
+        )
+        cache.put(-37.80876, 144.94698, "Inbound", "nme", "57", "241", inbound)
+        cache.put(-37.80876, 144.94698, "Outbound", "nme", "57", "241", outbound)
+        assertEquals(inbound, cache.get(-37.80880, 144.94700, "Inbound", "nme", "57", "241"))
+        assertEquals(outbound, cache.get(-37.80880, 144.94700, "Outbound", "nme", "57", "241"))
+        assertEquals(1, cache.size)
+    }
+
+    @Test
     fun cacheKeepsOnlyTheLastTenLocations() {
         val cache = TransitResultCache()
         repeat(11) { index ->

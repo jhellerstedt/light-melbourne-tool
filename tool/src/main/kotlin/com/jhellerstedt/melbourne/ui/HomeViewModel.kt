@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.jhellerstedt.melbourne.geo.LatLon
 import com.jhellerstedt.melbourne.gtfs.CachedTransitBoard
 import com.jhellerstedt.melbourne.gtfs.HomePreferences
-import com.jhellerstedt.melbourne.gtfs.ModeBoard
 import com.jhellerstedt.melbourne.gtfs.TransitMode
 import com.jhellerstedt.melbourne.gtfs.TransitResultCache
 import com.jhellerstedt.melbourne.gtfs.TransitStore
@@ -28,6 +27,7 @@ import com.jhellerstedt.melbourne.weather.formatRainChance
 import com.jhellerstedt.melbourne.weather.formatRainMm
 import com.jhellerstedt.melbourne.weather.formatTemperature
 import com.jhellerstedt.melbourne.weather.formatUv
+import com.jhellerstedt.melbourne.weather.formatWeatherLine
 import com.jhellerstedt.melbourne.weather.formatWindKmh
 import com.jhellerstedt.melbourne.weather.parseObservationStations
 import com.jhellerstedt.melbourne.weather.unitSystemFromStorage
@@ -56,8 +56,8 @@ data class HomeUiState(
     val permissionNeeded: Boolean = false,
     val units: UnitSystem = UnitSystem.Metric,
     val direction: TravelDirection = TravelDirection.Inbound,
-    val nowLine: String = "—  —  —  UV —",
-    val forecastLine: String = "—  —  —  UV —",
+    val nowLine: String = "now: —  —  —  UV —",
+    val forecastLine: String = "3hr: —  —  —  UV —",
     val trainName: String = "—",
     val trainTimes: List<String> = listOf("-", "-"),
     val tramRoute: String = "tram",
@@ -108,10 +108,21 @@ class HomeViewModel(
             TravelDirection.Inbound
         }
         _uiState.update { it.copy(direction = next) }
+        val cached = lastFix?.let { fix ->
+            transitCache.get(
+                latitude = fix.latitude,
+                longitude = fix.longitude,
+                direction = next.name,
+                trainStationId = cachedTrainStationId,
+                tramRouteId = cachedTramRouteId,
+                busRouteId = cachedBusRouteId,
+            )
+        }
+        if (cached != null) {
+            applyTransitBoard(cached)
+        }
         viewModelScope.launch(Dispatchers.IO) {
             dataStore.edit { it[MelbournePreferences.DIRECTION] = next.name }
-            val fix = lastFix ?: return@launch
-            recomputeTransit(fix)
         }
     }
 
@@ -157,6 +168,9 @@ class HomeViewModel(
     }
 
     private var lastFix: GpsFix? = null
+    private var cachedTrainStationId: String? = null
+    private var cachedTramRouteId: String? = null
+    private var cachedBusRouteId: String? = null
 
     private fun startLease() {
         if (leaseJob?.isActive == true) return
@@ -186,13 +200,46 @@ class HomeViewModel(
             tramRouteId = prefs[MelbournePreferences.HOME_TRAM_ROUTE],
             busRouteId = prefs[MelbournePreferences.HOME_BUS_ROUTE],
         )
+        cachedTrainStationId = home.trainStationId
+        cachedTramRouteId = home.tramRouteId
+        cachedBusRouteId = home.busRouteId
         val now = ZonedDateTime.now(MELBOURNE)
         val here = LatLon(fix.latitude, fix.longitude)
-        val direction = _uiState.value.direction
+        val inbound = planDirectionBoard(transit, here, home, TravelDirection.Inbound, now)
+        val outbound = planDirectionBoard(transit, here, home, TravelDirection.Outbound, now)
+        transitCache.put(
+            latitude = fix.latitude,
+            longitude = fix.longitude,
+            direction = TravelDirection.Inbound.name,
+            trainStationId = home.trainStationId,
+            tramRouteId = home.tramRouteId,
+            busRouteId = home.busRouteId,
+            board = inbound,
+        )
+        transitCache.put(
+            latitude = fix.latitude,
+            longitude = fix.longitude,
+            direction = TravelDirection.Outbound.name,
+            trainStationId = home.trainStationId,
+            tramRouteId = home.tramRouteId,
+            busRouteId = home.busRouteId,
+            board = outbound,
+        )
+        applyTransitBoard(if (_uiState.value.direction == TravelDirection.Outbound) outbound else inbound)
+        dataStore.edit { it[MelbournePreferences.TRANSIT_CACHE] = transitCache.encode() }
+    }
+
+    private fun planDirectionBoard(
+        transit: TransitStore,
+        here: LatLon,
+        home: HomePreferences,
+        direction: TravelDirection,
+        now: ZonedDateTime,
+    ): CachedTransitBoard {
         val train = planModeBoard(transit, TransitMode.Train, here, home, direction, now.toLocalDate(), now.toLocalTime())
         val tram = planModeBoard(transit, TransitMode.Tram, here, home, direction, now.toLocalDate(), now.toLocalTime())
         val bus = planModeBoard(transit, TransitMode.Bus, here, home, direction, now.toLocalDate(), now.toLocalTime())
-        val board = CachedTransitBoard(
+        return CachedTransitBoard(
             trainName = train.stop?.let(::displayStopName) ?: "—",
             trainTimes = train.times,
             tramRoute = tram.routeLabel ?: "tram",
@@ -202,17 +249,6 @@ class HomeViewModel(
             busStop = bus.stop?.let(::displayStopName) ?: "—",
             busTimes = bus.times,
         )
-        applyTransitBoard(board)
-        transitCache.put(
-            latitude = fix.latitude,
-            longitude = fix.longitude,
-            direction = direction.name,
-            trainStationId = home.trainStationId,
-            tramRouteId = home.tramRouteId,
-            busRouteId = home.busRouteId,
-            board = board,
-        )
-        dataStore.edit { it[MelbournePreferences.TRANSIT_CACHE] = transitCache.encode() }
     }
 
     private suspend fun ensureCacheLoaded() {
@@ -223,13 +259,16 @@ class HomeViewModel(
 
     private suspend fun applyCachedTransit(fix: GpsFix) {
         val prefs = dataStore.data.first()
+        cachedTrainStationId = prefs[MelbournePreferences.HOME_TRAIN_STATION]
+        cachedTramRouteId = prefs[MelbournePreferences.HOME_TRAM_ROUTE]
+        cachedBusRouteId = prefs[MelbournePreferences.HOME_BUS_ROUTE]
         val cached = transitCache.get(
             latitude = fix.latitude,
             longitude = fix.longitude,
             direction = _uiState.value.direction.name,
-            trainStationId = prefs[MelbournePreferences.HOME_TRAIN_STATION],
-            tramRouteId = prefs[MelbournePreferences.HOME_TRAM_ROUTE],
-            busRouteId = prefs[MelbournePreferences.HOME_BUS_ROUTE],
+            trainStationId = cachedTrainStationId,
+            tramRouteId = cachedTramRouteId,
+            busRouteId = cachedBusRouteId,
         ) ?: return
         applyTransitBoard(cached)
     }
@@ -260,21 +299,23 @@ class HomeViewModel(
         if (weather == null) {
             _uiState.update {
                 it.copy(
-                    nowLine = "—  —  —  UV —",
-                    forecastLine = "—  —  —  UV —",
+                    nowLine = "now: —  —  —  UV —",
+                    forecastLine = "3hr: —  —  —  UV —",
                 )
             }
             return
         }
         _uiState.update {
             it.copy(
-                nowLine = weatherLine(
+                nowLine = formatWeatherLine(
+                    prefix = "now",
                     temp = weather.currentTempC?.let { value -> formatTemperature(value, units) },
                     rain = weather.currentRainMm?.let(::formatRainMm),
                     wind = weather.currentWindMps?.let { value -> formatWindKmh(value, units) },
                     uv = weather.currentUvClearSky?.let(::formatUv),
                 ),
-                forecastLine = weatherLine(
+                forecastLine = formatWeatherLine(
+                    prefix = "3hr",
                     temp = weather.nextHourTempC?.let { value -> formatTemperature(value, units) },
                     rain = weather.rainChance3hPercent?.let(::formatRainChance),
                     wind = weather.nextHourWindMps?.let { value -> formatWindKmh(value, units) },
@@ -288,8 +329,4 @@ class HomeViewModel(
         super.onCleared()
         weatherClient.close()
     }
-}
-
-private fun weatherLine(temp: String?, rain: String?, wind: String?, uv: String?): String {
-    return "${temp ?: "—"}  ${rain ?: "—"}  ${wind ?: "—"}  UV ${uv ?: "—"}"
 }
