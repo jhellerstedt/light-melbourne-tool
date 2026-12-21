@@ -45,6 +45,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
 
     override fun createViewModel(): HomeViewModel {
         val filesDir = lightContext.filesDir
+        val stationsJson = lightContext.readAsset("bom/vic-aws-stations.json").decodeToString()
         return HomeViewModel(
             dataStore = lightContext.dataStore,
             openStore = {
@@ -52,6 +53,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                     SharedTransitStore.open(filesDir, lightContext::openAsset)
                 }
             },
+            stationsJson = stationsJson,
         )
     }
 
@@ -134,25 +136,24 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
 
 @Composable
 private fun WeatherBox(state: HomeUiState) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 0.75f.gridUnitsAsDp()),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(0.25f.gridUnitsAsDp()),
     ) {
-        LightText(
-            text = state.currentTemp,
-            variant = LightTextVariant.Title,
-        )
-        Column(horizontalAlignment = Alignment.End) {
-            LightText(text = "wind ${state.currentWind}", variant = LightTextVariant.Detail)
-            LightText(text = "next ${state.nextHourTemp}", variant = LightTextVariant.Detail)
-            LightText(text = state.rainLine, variant = LightTextVariant.Copy)
-            LightText(text = state.uvLine, variant = LightTextVariant.Copy)
-            LightText(text = state.windLine, variant = LightTextVariant.Copy)
-        }
+        WeatherLine(state.nowLine)
+        WeatherLine(state.forecastLine)
     }
+}
+
+@Composable
+private fun WeatherLine(text: String) {
+    LightText(
+        text = text,
+        variant = LightTextVariant.Copy,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

@@ -40,4 +40,6 @@ fun formatWindKmh(metersPerSecond: Double, units: UnitSystem): String {
 
 fun formatRainChance(percent: Double): String = "${percent.roundToInt()}%"
 
+fun formatRainMm(millimetres: Double): String = "${millimetres.roundToInt()}mm"
+
 fun formatUv(code: Double): String = code.roundToInt().toString()

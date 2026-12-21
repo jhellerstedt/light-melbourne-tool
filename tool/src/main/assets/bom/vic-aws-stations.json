@@ -1,0 +1,470 @@
+[
+  {
+    "id": "76031",
+    "name": "MILDURA AIRPORT",
+    "lat": -34.2358,
+    "lon": 142.0867
+  },
+  {
+    "id": "76064",
+    "name": "WALPEUP RESEARCH",
+    "lat": -35.1201,
+    "lon": 142.004
+  },
+  {
+    "id": "77010",
+    "name": "HOPETOUN AIRPORT",
+    "lat": -35.7151,
+    "lon": 142.3569
+  },
+  {
+    "id": "77094",
+    "name": "SWAN HILL AERODROME",
+    "lat": -35.3766,
+    "lon": 143.5416
+  },
+  {
+    "id": "78015",
+    "name": "NHILL AERODROME",
+    "lat": -36.3093,
+    "lon": 141.6486
+  },
+  {
+    "id": "78018",
+    "name": "KELLALAC (WARRACKNABEAL AIRPORT)",
+    "lat": -36.3203,
+    "lon": 142.4161
+  },
+  {
+    "id": "79028",
+    "name": "LONGERENONG",
+    "lat": -36.6722,
+    "lon": 142.2991
+  },
+  {
+    "id": "79099",
+    "name": "EDENHOPE AIRPORT",
+    "lat": -37.0222,
+    "lon": 141.2657
+  },
+  {
+    "id": "79100",
+    "name": "HORSHAM AERODROME",
+    "lat": -36.6699,
+    "lon": 142.1733
+  },
+  {
+    "id": "79101",
+    "name": "PYRENEES (BEN NEVIS)",
+    "lat": -37.2281,
+    "lon": 143.2005
+  },
+  {
+    "id": "79103",
+    "name": "GRAMPIANS (MOUNT WILLIAM)",
+    "lat": -37.295,
+    "lon": 142.6039
+  },
+  {
+    "id": "79105",
+    "name": "STAWELL AERODROME",
+    "lat": -37.072,
+    "lon": 142.7402
+  },
+  {
+    "id": "80091",
+    "name": "KYABRAM",
+    "lat": -36.335,
+    "lon": 145.0638
+  },
+  {
+    "id": "80128",
+    "name": "CHARLTON",
+    "lat": -36.2846,
+    "lon": 143.3341
+  },
+  {
+    "id": "80132",
+    "name": "KERANG AIRPORT",
+    "lat": -35.75,
+    "lon": 143.94
+  },
+  {
+    "id": "81049",
+    "name": "TATURA INST SUSTAINABLE AG",
+    "lat": -36.4379,
+    "lon": 145.2673
+  },
+  {
+    "id": "81123",
+    "name": "BENDIGO AIRPORT",
+    "lat": -36.7411,
+    "lon": 144.3274
+  },
+  {
+    "id": "81124",
+    "name": "YARRAWONGA",
+    "lat": -36.0294,
+    "lon": 146.0305
+  },
+  {
+    "id": "81125",
+    "name": "SHEPPARTON AIRPORT",
+    "lat": -36.4288,
+    "lon": 145.3949
+  },
+  {
+    "id": "82039",
+    "name": "RUTHERGLEN RESEARCH",
+    "lat": -36.1048,
+    "lon": 146.5094
+  },
+  {
+    "id": "82138",
+    "name": "WANGARATTA AERO",
+    "lat": -36.4205,
+    "lon": 146.3056
+  },
+  {
+    "id": "82139",
+    "name": "HUNTERS HILL",
+    "lat": -36.2136,
+    "lon": 147.5395
+  },
+  {
+    "id": "83024",
+    "name": "MOUNT BULLER",
+    "lat": -37.145,
+    "lon": 146.4395
+  },
+  {
+    "id": "83084",
+    "name": "FALLS CREEK",
+    "lat": -36.8708,
+    "lon": 147.2755
+  },
+  {
+    "id": "83085",
+    "name": "MOUNT HOTHAM",
+    "lat": -36.9772,
+    "lon": 147.1342
+  },
+  {
+    "id": "83090",
+    "name": "OMEO",
+    "lat": -37.1017,
+    "lon": 147.6008
+  },
+  {
+    "id": "84016",
+    "name": "GABO ISLAND LIGHTHOUSE",
+    "lat": -37.5679,
+    "lon": 149.9158
+  },
+  {
+    "id": "84084",
+    "name": "MALLACOOTA",
+    "lat": -37.5976,
+    "lon": 149.7289
+  },
+  {
+    "id": "84142",
+    "name": "GELANTIPY",
+    "lat": -37.22,
+    "lon": 148.2626
+  },
+  {
+    "id": "84143",
+    "name": "COMBIENBAR AWS",
+    "lat": -37.3416,
+    "lon": 149.0227
+  },
+  {
+    "id": "84144",
+    "name": "MOUNT NOWA NOWA",
+    "lat": -37.6924,
+    "lon": 148.0908
+  },
+  {
+    "id": "84145",
+    "name": "ORBOST",
+    "lat": -37.6922,
+    "lon": 148.4667
+  },
+  {
+    "id": "85072",
+    "name": "EAST SALE",
+    "lat": -38.1156,
+    "lon": 147.1323
+  },
+  {
+    "id": "85096",
+    "name": "WILSONS PROMONTORY LIGHTHOUSE",
+    "lat": -39.1297,
+    "lon": 146.4246
+  },
+  {
+    "id": "85099",
+    "name": "POUND CREEK",
+    "lat": -38.6297,
+    "lon": 145.8107
+  },
+  {
+    "id": "85151",
+    "name": "YARRAM AIRPORT",
+    "lat": -38.5647,
+    "lon": 146.7479
+  },
+  {
+    "id": "85279",
+    "name": "BAIRNSDALE AIRPORT",
+    "lat": -37.8818,
+    "lon": 147.5669
+  },
+  {
+    "id": "85280",
+    "name": "MORWELL (LATROBE VALLEY AIRPORT)",
+    "lat": -38.2094,
+    "lon": 146.4746
+  },
+  {
+    "id": "85291",
+    "name": "MOUNT BAW BAW",
+    "lat": -37.8384,
+    "lon": 146.2747
+  },
+  {
+    "id": "85296",
+    "name": "MOUNT MOORNAPA",
+    "lat": -37.7481,
+    "lon": 147.1428
+  },
+  {
+    "id": "85313",
+    "name": "NILMA NORTH (WARRAGUL)",
+    "lat": -38.1321,
+    "lon": 145.9865
+  },
+  {
+    "id": "85314",
+    "name": "EAST SALE AIRPORT",
+    "lat": -38.1016,
+    "lon": 147.1398
+  },
+  {
+    "id": "86038",
+    "name": "ESSENDON AIRPORT",
+    "lat": -37.7276,
+    "lon": 144.9066
+  },
+  {
+    "id": "86068",
+    "name": "VIEWBANK",
+    "lat": -37.7408,
+    "lon": 145.0972
+  },
+  {
+    "id": "86077",
+    "name": "MOORABBIN AIRPORT",
+    "lat": -37.98,
+    "lon": 145.0962
+  },
+  {
+    "id": "86104",
+    "name": "SCORESBY RESEARCH INSTITUTE",
+    "lat": -37.9763,
+    "lon": 145.2255
+  },
+  {
+    "id": "86266",
+    "name": "FERNY CREEK",
+    "lat": -37.8748,
+    "lon": 145.3497
+  },
+  {
+    "id": "86282",
+    "name": "MELBOURNE AIRPORT",
+    "lat": -37.6654,
+    "lon": 144.8329
+  },
+  {
+    "id": "86338",
+    "name": "MELBOURNE (OLYMPIC PARK)",
+    "lat": -37.8255,
+    "lon": 144.9816
+  },
+  {
+    "id": "86361",
+    "name": "CERBERUS",
+    "lat": -38.3646,
+    "lon": 145.1785
+  },
+  {
+    "id": "86373",
+    "name": "RHYLL",
+    "lat": -38.4612,
+    "lon": 145.3101
+  },
+  {
+    "id": "86383",
+    "name": "COLDSTREAM",
+    "lat": -37.7239,
+    "lon": 145.4092
+  },
+  {
+    "id": "86388",
+    "name": "FRANKSTON (BALLAM PARK)",
+    "lat": -38.1517,
+    "lon": 145.1615
+  },
+  {
+    "id": "87031",
+    "name": "LAVERTON RAAF",
+    "lat": -37.8565,
+    "lon": 144.7565
+  },
+  {
+    "id": "87113",
+    "name": "AVALON AIRPORT",
+    "lat": -38.0288,
+    "lon": 144.4783
+  },
+  {
+    "id": "87168",
+    "name": "SHE OAKS",
+    "lat": -37.9075,
+    "lon": 144.1303
+  },
+  {
+    "id": "87184",
+    "name": "BREAKWATER (GEELONG RACECOURSE)",
+    "lat": -38.1737,
+    "lon": 144.3766
+  },
+  {
+    "id": "87185",
+    "name": "POINT COOK RAAF",
+    "lat": -37.9273,
+    "lon": 144.7566
+  },
+  {
+    "id": "88051",
+    "name": "REDESDALE",
+    "lat": -37.0194,
+    "lon": 144.5203
+  },
+  {
+    "id": "88109",
+    "name": "MANGALORE AIRPORT",
+    "lat": -36.8886,
+    "lon": 145.1859
+  },
+  {
+    "id": "88162",
+    "name": "WALLAN (KILMORE GAP)",
+    "lat": -37.3807,
+    "lon": 144.9655
+  },
+  {
+    "id": "88164",
+    "name": "EILDON FIRE TOWER",
+    "lat": -37.2091,
+    "lon": 145.8423
+  },
+  {
+    "id": "88166",
+    "name": "PUCKAPUNYAL WEST (DEFENCE)",
+    "lat": -37.0178,
+    "lon": 144.8547
+  },
+  {
+    "id": "88167",
+    "name": "PUCKAPUNYAL LYON HILL (DEFENCE)",
+    "lat": -36.9381,
+    "lon": 145.0539
+  },
+  {
+    "id": "89002",
+    "name": "BALLARAT AERODROME",
+    "lat": -37.5127,
+    "lon": 143.7911
+  },
+  {
+    "id": "89112",
+    "name": "WESTMERE",
+    "lat": -37.7067,
+    "lon": 142.9378
+  },
+  {
+    "id": "90015",
+    "name": "CAPE OTWAY LIGHTHOUSE",
+    "lat": -38.8557,
+    "lon": 143.513
+  },
+  {
+    "id": "90035",
+    "name": "COLAC (MOUNT GELLIBRAND)",
+    "lat": -38.2333,
+    "lon": 143.7924
+  },
+  {
+    "id": "90171",
+    "name": "PORTLAND AIRPORT",
+    "lat": -38.3148,
+    "lon": 141.4705
+  },
+  {
+    "id": "90173",
+    "name": "HAMILTON AIRPORT",
+    "lat": -37.6486,
+    "lon": 142.0636
+  },
+  {
+    "id": "90175",
+    "name": "PORT FAIRY AWS",
+    "lat": -38.3906,
+    "lon": 142.2348
+  },
+  {
+    "id": "90176",
+    "name": "MORTLAKE RACECOURSE",
+    "lat": -38.0737,
+    "lon": 142.7744
+  },
+  {
+    "id": "90180",
+    "name": "AIREYS INLET",
+    "lat": -38.4583,
+    "lon": 144.0883
+  },
+  {
+    "id": "90182",
+    "name": "CASTERTON",
+    "lat": -37.583,
+    "lon": 141.3339
+  },
+  {
+    "id": "90184",
+    "name": "CAPE NELSON LIGHTHOUSE",
+    "lat": -38.4306,
+    "lon": 141.5437
+  },
+  {
+    "id": "90186",
+    "name": "WARRNAMBOOL AIRPORT NDB",
+    "lat": -38.2869,
+    "lon": 142.4524
+  },
+  {
+    "id": "90192",
+    "name": "PORTLAND NTC AWS",
+    "lat": -38.3439,
+    "lon": 141.6136
+  },
+  {
+    "id": "90194",
+    "name": "DARTMOOR",
+    "lat": -37.9222,
+    "lon": 141.2614
+  }
+]

@@ -28,8 +28,17 @@ fun classifyTripDirection(
         Geo.distanceMeters(stopCoordinates[boardingIndex], flinders) <= 80.0
     if (boardingIsFlinders) return TripDirection.Outbound
 
+    val boardDistance = Geo.distanceMeters(stopCoordinates[boardingIndex], flinders)
     val later = stopCoordinates.drop(boardingIndex + 1)
-    if (later.isEmpty()) return TripDirection.Unclassified
+    if (later.isEmpty()) {
+        if (boardingIndex == 0) return TripDirection.Unclassified
+        val previousDistance = Geo.distanceMeters(stopCoordinates[boardingIndex - 1], flinders)
+        return when {
+            boardDistance < previousDistance - DISTANCE_EPSILON_M -> TripDirection.Inbound
+            boardDistance > previousDistance + DISTANCE_EPSILON_M -> TripDirection.Outbound
+            else -> TripDirection.Unclassified
+        }
+    }
 
     val laterIndexes = if (stopIndexes.size == stopCoordinates.size) {
         stopIndexes.drop(boardingIndex + 1)
@@ -38,7 +47,6 @@ fun classifyTripDirection(
     }
     val callsFlindersLater = laterIndexes.any { it in flindersStopIndexes } ||
         later.any { Geo.distanceMeters(it, flinders) <= 80.0 }
-    val boardDistance = Geo.distanceMeters(stopCoordinates[boardingIndex], flinders)
     val laterDistances = later.map { Geo.distanceMeters(it, flinders) }
     val approaches = callsFlindersLater || laterDistances.any { it < boardDistance - DISTANCE_EPSILON_M }
     val leaves = laterDistances.any { it > boardDistance + DISTANCE_EPSILON_M }

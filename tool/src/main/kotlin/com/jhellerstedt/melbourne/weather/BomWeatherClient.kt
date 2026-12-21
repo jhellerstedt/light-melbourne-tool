@@ -13,19 +13,27 @@ import java.time.Instant
 private const val BOM_BASE = "https://api.bom.gov.au/apikey/v1"
 private const val USER_AGENT = "light-melbourne-tool/1.0"
 
-class BomWeatherClient {
+class BomWeatherClient(
+    private val stations: List<BomStation> = emptyList(),
+) {
     private val client = HttpClient(OkHttp)
 
     suspend fun fetch(latitude: Double, longitude: Double, now: Instant = Instant.now()): MelbourneWeather {
         val coordinate = URLEncoder.encode("\"$longitude,$latitude\"", StandardCharsets.UTF_8.name())
         val searchBody = get("$BOM_BASE/locations/places/search?coordinate=$coordinate")
         val place = parsePlaceSearch(searchBody)
-        val stationId = place.stationId
-            ?: parsePlaceDetailsStation(get("$BOM_BASE/locations/places/details/place/${place.placeId}"))
-        val observation = stationId?.let { id ->
+        val stationIds = buildList {
+            place.stationId?.let(::add)
+            if (place.stationId == null) {
+                parsePlaceDetailsStation(get("$BOM_BASE/locations/places/details/place/${place.placeId}"))
+                    ?.let(::add)
+            }
+            nearestObservationStations(latitude, longitude, stations).forEach { add(it.id) }
+        }.distinct()
+        val observation = stationIds.firstNotNullOfOrNull { id ->
             runCatching {
                 parseObservation(get("$BOM_BASE/observations/latest/$id/atm/surf_air?include_qc_results=false"))
-            }.getOrNull()
+            }.getOrNull()?.takeIf { it.temperatureC != null || it.windMps != null }
         }
         val hourly = parseHourly(
             get("$BOM_BASE/forecasts/1hourly/${place.gridX}/${place.gridY}?timezone=Australia/Melbourne"),

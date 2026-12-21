@@ -77,7 +77,8 @@ fun planModeBoard(
 ): ModeBoard {
     val chosen = chooseStop(store, mode, here, home)
         ?: return ModeBoard(mode, null, null, listOf("-", "-"))
-    val departures = pickDepartures(store, chosen.stop, direction, date, time, limit = 2)
+    val boarded = stopWithDepartures(store, mode, here, home, chosen, direction, date, time)
+    val departures = boarded.second
     val times = listOf(
         formatDepartureMinutes(departures.getOrNull(0)?.minutesUntil),
         formatDepartureMinutes(departures.getOrNull(1)?.minutesUntil),
@@ -86,7 +87,7 @@ fun planModeBoard(
         TransitMode.Train -> null
         TransitMode.Tram, TransitMode.Bus -> {
             val routeIdx = departures.firstOrNull()?.trip?.routeIdx
-                ?: preferredRouteIdx(store, mode, chosen.stop, home)
+                ?: preferredRouteIdx(store, mode, boarded.first, home)
             routeIdx?.let { idx ->
                 val route = store.route(idx)
                 val short = route.shortName.ifBlank { route.longName }
@@ -97,11 +98,52 @@ fun planModeBoard(
     }
     return ModeBoard(
         mode = mode,
-        stop = chosen.stop,
+        stop = boarded.first,
         routeLabel = routeLabel,
         times = times,
     )
 }
+
+private fun stopWithDepartures(
+    store: TransitStore,
+    mode: TransitMode,
+    here: LatLon,
+    home: HomePreferences,
+    chosen: RankedStop,
+    direction: TravelDirection,
+    date: LocalDate,
+    time: LocalTime,
+): Pair<TransitStop, List<UpcomingDeparture>> {
+    val first = pickDepartures(store, chosen.stop, direction, date, time, limit = 2)
+    if (first.isNotEmpty()) return chosen.stop to first
+
+    val nearest = nearestBoardableStop(store, mode, here) ?: chosen
+    val homeCandidates = when (mode) {
+        TransitMode.Train -> trainHomeCandidates(store, here, home.trainStationId)
+        TransitMode.Tram -> routeHomeCandidates(store, TransitMode.Tram, here, home.tramRouteId)
+        TransitMode.Bus -> routeHomeCandidates(store, TransitMode.Bus, here, home.busRouteId)
+    }
+    val nearby = store.boardableStops(mode)
+        .map { RankedStop(it, Geo.distanceMeters(here, it.latLon())) }
+        .filter { candidate ->
+            candidate.stop.stopIdx != chosen.stop.stopIdx &&
+                Geo.distanceMeters(chosen.stop.latLon(), candidate.stop.latLon()) <= OPPOSITE_PLATFORM_METERS
+        }
+    val alternatives = (homeCandidates.filter {
+        it.distanceMeters <= nearest.distanceMeters + HOME_ROUTE_RADIUS_METERS
+    } + nearby)
+        .distinctBy { it.stop.stopIdx }
+        .filter { it.stop.stopIdx != chosen.stop.stopIdx }
+        .sortedBy { it.distanceMeters }
+
+    for (candidate in alternatives) {
+        val departures = pickDepartures(store, candidate.stop, direction, date, time, limit = 2)
+        if (departures.isNotEmpty()) return candidate.stop to departures
+    }
+    return chosen.stop to first
+}
+
+private const val OPPOSITE_PLATFORM_METERS = 120.0
 
 private fun preferredRouteIdx(
     store: TransitStore,

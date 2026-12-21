@@ -5,9 +5,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.viewModelScope
 import com.jhellerstedt.melbourne.geo.LatLon
+import com.jhellerstedt.melbourne.gtfs.CachedTransitBoard
 import com.jhellerstedt.melbourne.gtfs.HomePreferences
 import com.jhellerstedt.melbourne.gtfs.ModeBoard
 import com.jhellerstedt.melbourne.gtfs.TransitMode
+import com.jhellerstedt.melbourne.gtfs.TransitResultCache
 import com.jhellerstedt.melbourne.gtfs.TransitStore
 import com.jhellerstedt.melbourne.gtfs.TravelDirection
 import com.jhellerstedt.melbourne.gtfs.displayStopName
@@ -23,9 +25,11 @@ import com.jhellerstedt.melbourne.weather.BomWeatherClient
 import com.jhellerstedt.melbourne.weather.MelbourneWeather
 import com.jhellerstedt.melbourne.weather.UnitSystem
 import com.jhellerstedt.melbourne.weather.formatRainChance
+import com.jhellerstedt.melbourne.weather.formatRainMm
 import com.jhellerstedt.melbourne.weather.formatTemperature
 import com.jhellerstedt.melbourne.weather.formatUv
 import com.jhellerstedt.melbourne.weather.formatWindKmh
+import com.jhellerstedt.melbourne.weather.parseObservationStations
 import com.jhellerstedt.melbourne.weather.unitSystemFromStorage
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SimpleLightScreen
@@ -52,12 +56,8 @@ data class HomeUiState(
     val permissionNeeded: Boolean = false,
     val units: UnitSystem = UnitSystem.Metric,
     val direction: TravelDirection = TravelDirection.Inbound,
-    val currentTemp: String = "—",
-    val currentWind: String = "—",
-    val nextHourTemp: String = "—",
-    val rainLine: String = "3hr = — rain",
-    val uvLine: String = "UV —",
-    val windLine: String = "wind —",
+    val nowLine: String = "—  —  —  UV —",
+    val forecastLine: String = "—  —  —  UV —",
     val trainName: String = "—",
     val trainTimes: List<String> = listOf("-", "-"),
     val tramRoute: String = "tram",
@@ -72,7 +72,8 @@ data class HomeUiState(
 class HomeViewModel(
     private val dataStore: DataStore<Preferences>,
     private val openStore: suspend () -> TransitStore,
-    private val weatherClient: BomWeatherClient = BomWeatherClient(),
+    stationsJson: String = "[]",
+    private val weatherClient: BomWeatherClient = BomWeatherClient(parseObservationStations(stationsJson)),
     private val awaitFix: suspend () -> GpsFix? = { awaitFreshGpsFix() },
     private val permissionGranted: suspend () -> Boolean = { hasFineLocationPermission() },
 ) : LightViewModel<Unit>() {
@@ -82,6 +83,8 @@ class HomeViewModel(
     private var store: TransitStore? = null
     private var leaseJob: Job? = null
     private var refreshJob: Job? = null
+    private val transitCache = TransitResultCache()
+    private var cacheLoaded = false
 
     override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
         super.onScreenShow(screen)
@@ -120,10 +123,6 @@ class HomeViewModel(
                     updating = true,
                     locationUnavailable = false,
                     status = "updating",
-                    currentTemp = "—",
-                    trainTimes = listOf("-", "-"),
-                    tramTimes = listOf("-", "-"),
-                    busTimes = listOf("-", "-"),
                 )
             }
             if (!permissionGranted()) {
@@ -148,6 +147,8 @@ class HomeViewModel(
             lastFix = fix
             loadPreferences()
             withContext(Dispatchers.IO) {
+                ensureCacheLoaded()
+                applyCachedTransit(fix)
                 recomputeTransit(fix)
                 recomputeWeather(fix)
             }
@@ -191,16 +192,59 @@ class HomeViewModel(
         val train = planModeBoard(transit, TransitMode.Train, here, home, direction, now.toLocalDate(), now.toLocalTime())
         val tram = planModeBoard(transit, TransitMode.Tram, here, home, direction, now.toLocalDate(), now.toLocalTime())
         val bus = planModeBoard(transit, TransitMode.Bus, here, home, direction, now.toLocalDate(), now.toLocalTime())
+        val board = CachedTransitBoard(
+            trainName = train.stop?.let(::displayStopName) ?: "—",
+            trainTimes = train.times,
+            tramRoute = tram.routeLabel ?: "tram",
+            tramStop = tram.stop?.let(::displayStopName) ?: "—",
+            tramTimes = tram.times,
+            busRoute = bus.routeLabel ?: "bus",
+            busStop = bus.stop?.let(::displayStopName) ?: "—",
+            busTimes = bus.times,
+        )
+        applyTransitBoard(board)
+        transitCache.put(
+            latitude = fix.latitude,
+            longitude = fix.longitude,
+            direction = direction.name,
+            trainStationId = home.trainStationId,
+            tramRouteId = home.tramRouteId,
+            busRouteId = home.busRouteId,
+            board = board,
+        )
+        dataStore.edit { it[MelbournePreferences.TRANSIT_CACHE] = transitCache.encode() }
+    }
+
+    private suspend fun ensureCacheLoaded() {
+        if (cacheLoaded) return
+        transitCache.decode(dataStore.data.first()[MelbournePreferences.TRANSIT_CACHE])
+        cacheLoaded = true
+    }
+
+    private suspend fun applyCachedTransit(fix: GpsFix) {
+        val prefs = dataStore.data.first()
+        val cached = transitCache.get(
+            latitude = fix.latitude,
+            longitude = fix.longitude,
+            direction = _uiState.value.direction.name,
+            trainStationId = prefs[MelbournePreferences.HOME_TRAIN_STATION],
+            tramRouteId = prefs[MelbournePreferences.HOME_TRAM_ROUTE],
+            busRouteId = prefs[MelbournePreferences.HOME_BUS_ROUTE],
+        ) ?: return
+        applyTransitBoard(cached)
+    }
+
+    private fun applyTransitBoard(board: CachedTransitBoard) {
         _uiState.update {
             it.copy(
-                trainName = train.stop?.let(::displayStopName) ?: "—",
-                trainTimes = train.times,
-                tramRoute = tram.routeLabel ?: "tram",
-                tramStop = tram.stop?.let(::displayStopName) ?: "—",
-                tramTimes = tram.times,
-                busRoute = bus.routeLabel ?: "bus",
-                busStop = bus.stop?.let(::displayStopName) ?: "—",
-                busTimes = bus.times,
+                trainName = board.trainName,
+                trainTimes = board.trainTimes,
+                tramRoute = board.tramRoute,
+                tramStop = board.tramStop,
+                tramTimes = board.tramTimes,
+                busRoute = board.busRoute,
+                busStop = board.busStop,
+                busTimes = board.busTimes,
             )
         }
     }
@@ -216,24 +260,26 @@ class HomeViewModel(
         if (weather == null) {
             _uiState.update {
                 it.copy(
-                    currentTemp = "—",
-                    currentWind = "—",
-                    nextHourTemp = "—",
-                    rainLine = "3hr = — rain",
-                    uvLine = "UV —",
-                    windLine = "wind —",
+                    nowLine = "—  —  —  UV —",
+                    forecastLine = "—  —  —  UV —",
                 )
             }
             return
         }
         _uiState.update {
             it.copy(
-                currentTemp = weather.currentTempC?.let { temp -> formatTemperature(temp, units) } ?: "—",
-                currentWind = weather.currentWindMps?.let { wind -> formatWindKmh(wind, units) } ?: "—",
-                nextHourTemp = weather.nextHourTempC?.let { temp -> formatTemperature(temp, units) } ?: "—",
-                rainLine = "3hr = ${weather.rainChance3hPercent?.let(::formatRainChance) ?: "—"} rain",
-                uvLine = "UV ${weather.uvClearSky?.let(::formatUv) ?: "—"}",
-                windLine = "wind ${weather.nextHourWindMps?.let { wind -> formatWindKmh(wind, units) } ?: "—"}",
+                nowLine = weatherLine(
+                    temp = weather.currentTempC?.let { value -> formatTemperature(value, units) },
+                    rain = weather.currentRainMm?.let(::formatRainMm),
+                    wind = weather.currentWindMps?.let { value -> formatWindKmh(value, units) },
+                    uv = weather.currentUvClearSky?.let(::formatUv),
+                ),
+                forecastLine = weatherLine(
+                    temp = weather.nextHourTempC?.let { value -> formatTemperature(value, units) },
+                    rain = weather.rainChance3hPercent?.let(::formatRainChance),
+                    wind = weather.nextHourWindMps?.let { value -> formatWindKmh(value, units) },
+                    uv = weather.uvClearSky?.let(::formatUv),
+                ),
             )
         }
     }
@@ -242,4 +288,8 @@ class HomeViewModel(
         super.onCleared()
         weatherClient.close()
     }
+}
+
+private fun weatherLine(temp: String?, rain: String?, wind: String?, uv: String?): String {
+    return "${temp ?: "—"}  ${rain ?: "—"}  ${wind ?: "—"}  UV ${uv ?: "—"}"
 }

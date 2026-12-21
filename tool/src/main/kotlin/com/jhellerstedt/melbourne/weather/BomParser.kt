@@ -20,6 +20,7 @@ data class BomPlaceFix(
 data class BomObservation(
     val temperatureC: Double?,
     val windMps: Double?,
+    val rainMm: Double? = null,
 )
 
 data class BomHourlyPoint(
@@ -38,6 +39,8 @@ data class BomThreeHourlyPoint(
 data class MelbourneWeather(
     val currentTempC: Double?,
     val currentWindMps: Double?,
+    val currentRainMm: Double?,
+    val currentUvClearSky: Double?,
     val nextHourTempC: Double?,
     val nextHourWindMps: Double?,
     val rainChance3hPercent: Double?,
@@ -58,14 +61,14 @@ fun parsePlaceSearch(body: String): BomPlaceFix {
         placeId = place.string("id") ?: error("BOM place id missing"),
         gridX = grid.int("x") ?: error("BOM grid x missing"),
         gridY = grid.int("y") ?: error("BOM grid y missing"),
-        stationId = nearestStationId(place),
+        stationId = stationIdFromPlace(place),
     )
 }
 
 fun parsePlaceDetailsStation(body: String): String? {
     val root = json.parseToJsonElement(body).jsonObject
     val place = root["place"]?.jsonObject ?: return null
-    return nearestStationId(place)
+    return stationIdFromPlace(place)
 }
 
 fun parseObservation(body: String): BomObservation {
@@ -73,7 +76,8 @@ fun parseObservation(body: String): BomObservation {
     val obs = root["obs"]?.jsonObject ?: return BomObservation(null, null)
     val temp = obs["temp"]?.jsonObject?.double("dry_bulb_1min_cel")
     val wind = obs["wind"]?.jsonObject?.double("speed_10m_mps")
-    return BomObservation(temp, wind)
+    val rain = obs["precip"]?.jsonObject?.double("1h_total_mm")
+    return BomObservation(temp, wind, rain)
 }
 
 fun parseHourly(body: String): List<BomHourlyPoint> {
@@ -127,17 +131,30 @@ fun assembleWeather(
     threeHourly: List<BomThreeHourlyPoint>,
     now: Instant,
 ): MelbourneWeather {
-    val nextHour = hourly.firstOrNull { !it.timeUtc.isBefore(now) } ?: hourly.firstOrNull()
-    val rain = threeHourly.firstOrNull { now >= it.startUtc && now < it.endUtc }
+    val currentHour = hourly.lastOrNull { !it.timeUtc.isAfter(now) } ?: hourly.firstOrNull()
+    val nextHour = hourly.firstOrNull { it.timeUtc.isAfter(now) } ?: currentHour
+    val currentRainSlot = threeHourly.firstOrNull { now >= it.startUtc && now < it.endUtc }
         ?: threeHourly.firstOrNull { it.endUtc.isAfter(now) }
+    val forecastRain = currentRainSlot?.let { current ->
+        threeHourly.firstOrNull { it.startUtc >= current.endUtc }
+    } ?: currentRainSlot
     return MelbourneWeather(
         currentTempC = observation?.temperatureC,
         currentWindMps = observation?.windMps,
+        currentRainMm = observation?.rainMm,
+        currentUvClearSky = currentHour?.uvClearSky,
         nextHourTempC = nextHour?.temperatureC,
         nextHourWindMps = nextHour?.windMps,
-        rainChance3hPercent = rain?.rainChancePercent,
+        rainChance3hPercent = forecastRain?.rainChancePercent,
         uvClearSky = nextHour?.uvClearSky,
     )
+}
+
+private fun stationIdFromPlace(place: JsonObject): String? {
+    if (place.string("type") == "bom_stn" || place.string("feature_code") == "bom_stn") {
+        return place.string("id")
+    }
+    return nearestStationId(place)
 }
 
 private fun nearestStationId(place: JsonObject): String? {
