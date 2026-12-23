@@ -5,11 +5,14 @@ import com.jhellerstedt.melbourne.weather.assembleWeather
 import com.jhellerstedt.melbourne.weather.formatTemperature
 import com.jhellerstedt.melbourne.weather.formatWindKmh
 import com.jhellerstedt.melbourne.weather.weatherCells
+import com.jhellerstedt.melbourne.weather.weatherClockLabels
 import com.jhellerstedt.melbourne.weather.parseHourly
 import com.jhellerstedt.melbourne.weather.parseObservation
 import com.jhellerstedt.melbourne.weather.parsePlaceSearch
 import com.jhellerstedt.melbourne.weather.parseThreeHourly
 import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -28,6 +31,19 @@ class UnitsAndWeatherTest {
         assertEquals(
             listOf("36°", "6%", "11kph", "UV 11"),
             weatherCells("36°", "6%", "11kph", "11").values(),
+        )
+    }
+
+    @Test
+    fun weatherRowsUseMelbourneClockTimesThreeHoursApart() {
+        val melbourne = ZoneId.of("Australia/Melbourne")
+        assertEquals(
+            "15:27" to "18:27",
+            weatherClockLabels(ZonedDateTime.of(2026, 12, 23, 15, 27, 0, 0, melbourne)),
+        )
+        assertEquals(
+            "23:10" to "02:10",
+            weatherClockLabels(ZonedDateTime.of(2026, 12, 23, 23, 10, 0, 0, melbourne)),
         )
     }
 

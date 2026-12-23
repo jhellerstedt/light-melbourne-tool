@@ -1,6 +1,17 @@
 package com.jhellerstedt.melbourne.weather
 
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
+
+private val MELBOURNE = ZoneId.of("Australia/Melbourne")
+private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
+
+fun weatherClockLabels(now: ZonedDateTime = ZonedDateTime.now(MELBOURNE)): Pair<String, String> {
+    val melbourne = now.withZoneSameInstant(MELBOURNE)
+    return melbourne.format(CLOCK) to melbourne.plusHours(3).format(CLOCK)
+}
 
 enum class UnitSystem {
     Metric,
