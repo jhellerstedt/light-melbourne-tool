@@ -31,6 +31,8 @@ class DestinationDisplayTest {
         )
         assertEquals("241 bus", board.routeLabel)
         assertEquals("North Melbourne Station", board.lineLabel)
+        assertEquals("Curzon St/Arden St", board.stop?.name)
+        assertEquals("Curzon St/Arden St", com.jhellerstedt.melbourne.gtfs.boardPlaceName(board.mode, board.stop))
         assertEquals(listOf("20 min", "-"), board.times)
     }
 
@@ -47,6 +49,7 @@ class DestinationDisplayTest {
         )
         assertEquals("241 bus", board.routeLabel)
         assertEquals("Yarra Bend Park", board.lineLabel)
+        assertEquals("Curzon St/Arden St", board.stop?.name)
         assertEquals(listOf("30 min", "-"), board.times)
     }
 
@@ -63,6 +66,8 @@ class DestinationDisplayTest {
         )
         assertEquals("57 tram", board.routeLabel)
         assertEquals("Flinders Street Station", board.lineLabel)
+        assertEquals("Victoria St/Errol St #11", board.stop?.name)
+        assertEquals("Victoria St/Errol St #11", com.jhellerstedt.melbourne.gtfs.boardPlaceName(board.mode, board.stop))
         assertEquals(listOf("15 min", "-"), board.times)
     }
 
@@ -79,6 +84,7 @@ class DestinationDisplayTest {
         )
         assertEquals("57 tram", board.routeLabel)
         assertEquals("West Maribyrnong", board.lineLabel)
+        assertEquals("Errol St/Victoria St #11", board.stop?.name)
         assertEquals(listOf("12 min", "-"), board.times)
     }
 
@@ -129,6 +135,7 @@ class DestinationDisplayTest {
         )
         assertEquals("North Melbourne", board.stop?.let { com.jhellerstedt.melbourne.gtfs.displayStopName(it) })
         assertEquals("Craigieburn Line", board.lineLabel)
+        assertEquals("", com.jhellerstedt.melbourne.gtfs.boardPlaceName(board.mode, board.stop))
         assertEquals(listOf("10 min", "-"), board.times)
     }
 

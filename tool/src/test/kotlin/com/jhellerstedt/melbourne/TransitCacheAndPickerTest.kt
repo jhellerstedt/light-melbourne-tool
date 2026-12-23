@@ -73,9 +73,11 @@ class TransitCacheAndPickerTest {
         trainTimes = listOf("0 min", "1 min"),
         tramRoute = "57 tram",
         tramStop = "Victoria St",
+        tramPlace = "Victoria St/Errol St #11",
         tramTimes = listOf("4 min", "12 min"),
         busRoute = "241 bus",
         busStop = "Dryburgh St",
+        busPlace = "North Melbourne Station/Dryburgh St",
         busTimes = listOf("6 min", "18 min"),
     )
 }

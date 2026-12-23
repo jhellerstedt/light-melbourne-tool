@@ -14,6 +14,7 @@ import com.jhellerstedt.melbourne.gtfs.TransitMode
 import com.jhellerstedt.melbourne.gtfs.TransitResultCache
 import com.jhellerstedt.melbourne.gtfs.TransitStore
 import com.jhellerstedt.melbourne.gtfs.TravelDirection
+import com.jhellerstedt.melbourne.gtfs.boardPlaceName
 import com.jhellerstedt.melbourne.gtfs.displayStopName
 import com.jhellerstedt.melbourne.gtfs.planModeBoard
 import com.jhellerstedt.melbourne.transit.KtorTransitHttp
@@ -78,9 +79,11 @@ data class HomeUiState(
     val trainTimes: List<String> = listOf("-", "-"),
     val tramRoute: String = "tram",
     val tramStop: String = "",
+    val tramPlace: String = "",
     val tramTimes: List<String> = listOf("-", "-"),
     val busRoute: String = "bus",
     val busStop: String = "",
+    val busPlace: String = "",
     val busTimes: List<String> = listOf("-", "-"),
     val status: String? = null,
 )
@@ -337,9 +340,11 @@ class HomeViewModel(
             trainTimes = train.times,
             tramRoute = tram.routeLabel ?: "tram",
             tramStop = tram.lineLabel.orEmpty(),
+            tramPlace = boardPlaceName(tram.mode, tram.stop),
             tramTimes = tram.times,
             busRoute = bus.routeLabel ?: "bus",
             busStop = bus.lineLabel.orEmpty(),
+            busPlace = boardPlaceName(bus.mode, bus.stop),
             busTimes = bus.times,
         )
     }
@@ -481,9 +486,11 @@ class HomeViewModel(
                 trainTimes = board.trainTimes,
                 tramRoute = board.tramRoute,
                 tramStop = board.tramStop,
+                tramPlace = board.tramPlace,
                 tramTimes = board.tramTimes,
                 busRoute = board.busRoute,
                 busStop = board.busStop,
+                busPlace = board.busPlace,
                 busTimes = board.busTimes,
             )
         }

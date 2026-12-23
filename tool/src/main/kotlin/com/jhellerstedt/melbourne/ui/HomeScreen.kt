@@ -96,11 +96,13 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                     TransitGroup(
                         title = state.tramRoute,
                         subtitle = state.tramStop,
+                        place = state.tramPlace,
                         times = state.tramTimes,
                     )
                     TransitGroup(
                         title = state.busRoute,
                         subtitle = state.busStop,
+                        place = state.busPlace,
                         times = state.busTimes,
                     )
                     state.status?.let { message ->
@@ -215,11 +217,12 @@ private fun TransitGroup(
     title: String,
     subtitle: String?,
     times: List<String>,
+    place: String? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 0.6f.gridUnitsAsDp()),
+            .padding(vertical = 0.45f.gridUnitsAsDp()),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -233,6 +236,14 @@ private fun TransitGroup(
             if (!subtitle.isNullOrBlank()) {
                 LightText(
                     text = subtitle,
+                    variant = LightTextVariant.Detail,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!place.isNullOrBlank()) {
+                LightText(
+                    text = place,
                     variant = LightTextVariant.Detail,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

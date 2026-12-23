@@ -298,6 +298,11 @@ class RealtimeTransitTest {
         val restored = TransitResultCache()
         restored.decode(encoded)
         assertEquals(now.toEpochMilli(), restored.realtimeFetchedAt(-37.80876, 144.94698, "nme", "57", "241"))
+        val board = restored.get(-37.80876, 144.94698, "Inbound", "nme", "57", "241")
+        assertEquals("Victoria St/Errol St #11", board?.tramPlace)
+        assertEquals("North Melbourne Station/Dryburgh St", board?.busPlace)
+        assertEquals("Flinders Street Station", board?.tramStop)
+        assertEquals("North Melbourne Station", board?.busStop)
     }
 
     @Test
@@ -324,9 +329,11 @@ class RealtimeTransitTest {
         trainTimes = listOf("0 min", "1 min"),
         tramRoute = "57 tram",
         tramStop = "Flinders Street Station",
+        tramPlace = "Victoria St/Errol St #11",
         tramTimes = listOf("4 min", "12 min"),
         busRoute = "241 bus",
         busStop = "North Melbourne Station",
+        busPlace = "North Melbourne Station/Dryburgh St",
         busTimes = listOf("6 min", "18 min"),
     )
 }
