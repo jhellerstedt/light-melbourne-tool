@@ -17,6 +17,7 @@ import com.jhellerstedt.melbourne.gtfs.TravelDirection
 import com.jhellerstedt.melbourne.gtfs.boardPlaceName
 import com.jhellerstedt.melbourne.gtfs.displayStopName
 import com.jhellerstedt.melbourne.gtfs.planModeBoard
+import com.jhellerstedt.melbourne.gtfs.trainDestinationName
 import com.jhellerstedt.melbourne.transit.KtorTransitHttp
 import com.jhellerstedt.melbourne.transit.RealtimeBoardMerger
 import com.jhellerstedt.melbourne.transit.RealtimeRefresh
@@ -78,6 +79,7 @@ data class HomeUiState(
     val forecastWeather: WeatherCells = weatherCells(null, null, null, null),
     val trainName: String = "—",
     val trainLine: String = "",
+    val trainDestination: String = "",
     val trainTimes: List<String> = listOf("-", "-"),
     val tramRoute: String = "tram",
     val tramStop: String = "",
@@ -279,8 +281,8 @@ class HomeViewModel(
             fetchedAt = overlay.fetchedAtMillis
             persistTransitState()
         }
-        val inbound = boardsFromModes(inboundModes)
-        val outbound = boardsFromModes(outboundModes)
+        val inbound = boardsFromModes(inboundModes, TravelDirection.Inbound)
+        val outbound = boardsFromModes(outboundModes, TravelDirection.Outbound)
         transitCache.put(
             latitude = fix.latitude,
             longitude = fix.longitude,
@@ -333,13 +335,14 @@ class HomeViewModel(
         )
     }
 
-    private fun boardsFromModes(modes: DirectionModes): CachedTransitBoard {
+    private fun boardsFromModes(modes: DirectionModes, direction: TravelDirection): CachedTransitBoard {
         val train = modes.train
         val tram = modes.tram
         val bus = modes.bus
         return CachedTransitBoard(
             trainName = train.stop?.let(::displayStopName) ?: "—",
             trainLine = train.lineLabel.orEmpty(),
+            trainDestination = trainDestinationName(train.lineLabel, direction),
             trainTimes = train.times,
             tramRoute = tram.routeLabel ?: "tram",
             tramStop = tram.lineLabel.orEmpty(),
@@ -410,7 +413,7 @@ class HomeViewModel(
             globalStopId = modes.train.stop?.stopId?.let(stopIdMap::globalId),
             homeRouteShortName = null,
             direction = direction,
-            destinationName = trainDestination(modes.train.lineLabel, direction),
+            destinationName = trainDestinationName(modes.train.lineLabel, direction).ifBlank { null },
             now = now,
         )
         val tramRoute = modes.tram.routeLabel?.substringBefore(" ")
@@ -437,14 +440,6 @@ class HomeViewModel(
             modes = DirectionModes(train.board, tram.board, bus.board),
             live = train.live || tram.live || bus.live,
         )
-    }
-
-    private fun trainDestination(lineLabel: String?, direction: TravelDirection): String? {
-        if (direction == TravelDirection.Inbound) return "Flinders Street"
-        return lineLabel
-            ?.removeSuffix(" Line")
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
     }
 
     private suspend fun persistTransitState() {
@@ -486,6 +481,7 @@ class HomeViewModel(
             it.copy(
                 trainName = board.trainName,
                 trainLine = board.trainLine,
+                trainDestination = board.trainDestination,
                 trainTimes = board.trainTimes,
                 tramRoute = board.tramRoute,
                 tramStop = board.tramStop,
