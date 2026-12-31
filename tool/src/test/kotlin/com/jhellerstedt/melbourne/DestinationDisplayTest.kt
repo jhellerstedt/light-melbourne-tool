@@ -8,6 +8,7 @@ import com.jhellerstedt.melbourne.gtfs.TransitRoute
 import com.jhellerstedt.melbourne.gtfs.TransitStop
 import com.jhellerstedt.melbourne.gtfs.TravelDirection
 import com.jhellerstedt.melbourne.gtfs.planModeBoard
+import com.jhellerstedt.melbourne.gtfs.trainDestinationName
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.test.Test
@@ -135,8 +136,31 @@ class DestinationDisplayTest {
         )
         assertEquals("North Melbourne", board.stop?.let { com.jhellerstedt.melbourne.gtfs.displayStopName(it) })
         assertEquals("Craigieburn Line", board.lineLabel)
+        assertEquals("Flinders Street", trainDestinationName(board.lineLabel, TravelDirection.Inbound))
         assertEquals("", com.jhellerstedt.melbourne.gtfs.boardPlaceName(board.mode, board.stop))
         assertEquals(listOf("10 min", "-"), board.times)
+    }
+
+    @Test
+    fun outboundTrainDestinationIsTheFarEndOfTheChosenLine() {
+        assertEquals("Craigieburn", trainDestinationName("Craigieburn Line", TravelDirection.Outbound))
+        assertEquals("", trainDestinationName(null, TravelDirection.Inbound))
+    }
+
+    @Test
+    fun multiLineStationShowsTheSoonestMatchingDirectionLine() {
+        val board = planModeBoard(
+            store = multiLineTrainStore(),
+            mode = TransitMode.Train,
+            here = LatLon(-37.8076, 144.9424),
+            home = HomePreferences(trainStationId = "nme"),
+            direction = TravelDirection.Inbound,
+            date = date,
+            time = time,
+        )
+        assertEquals("Upfield Line", board.lineLabel)
+        assertEquals(listOf("5 min", "10 min"), board.times)
+        assertEquals("Flinders Street", trainDestinationName(board.lineLabel, TravelDirection.Inbound))
     }
 
     private fun bus241Store(): MemoryTransitStore {
@@ -186,6 +210,25 @@ class DestinationDisplayTest {
             services = listOf(weekdayService()),
             trips = listOf(
                 PatternTrip(1, 1, 1, 1, "City", intArrayOf(1, 2), intArrayOf(10 * 3600, 10 * 3600 + 600)),
+            ),
+        )
+    }
+
+    private fun multiLineTrainStore(): MemoryTransitStore {
+        val north = TransitStop(1, "nme", "North Melbourne Railway Station", -37.8076, 144.9424, TransitMode.Train, true)
+        val city = TransitStop(2, "fss", "Flinders Street Railway Station", -37.8183, 144.9670, TransitMode.Train, true)
+        return MemoryTransitStore(
+            flinders = flinders,
+            flindersStopIdx = 2,
+            stops = listOf(north, city),
+            routes = listOf(
+                TransitRoute(1, "cgb", "Craigieburn", "Craigieburn Line", TransitMode.Train),
+                TransitRoute(2, "upf", "Upfield", "Upfield Line", TransitMode.Train),
+            ),
+            services = listOf(weekdayService()),
+            trips = listOf(
+                PatternTrip(1, 1, 1, 1, "City", intArrayOf(1, 2), intArrayOf(10 * 3600, 10 * 3600 + 600)),
+                PatternTrip(2, 2, 1, 2, "City", intArrayOf(1, 2), intArrayOf(9 * 3600 + 55 * 60, 10 * 3600 + 300)),
             ),
         )
     }

@@ -96,6 +96,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                     TransitGroup(
                         title = state.trainName,
                         subtitle = state.trainLine,
+                        place = state.trainDestination,
                         times = state.trainTimes,
                     )
                     TransitGroup(

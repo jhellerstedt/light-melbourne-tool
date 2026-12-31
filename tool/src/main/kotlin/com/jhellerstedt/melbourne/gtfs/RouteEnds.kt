@@ -95,6 +95,12 @@ fun trainLineName(route: TransitRoute): String {
     return route.longName.ifBlank { route.shortName }
 }
 
+fun trainDestinationName(lineLabel: String?, direction: TravelDirection): String {
+    if (lineLabel.isNullOrBlank()) return ""
+    if (direction == TravelDirection.Inbound) return "Flinders Street"
+    return lineLabel.removeSuffix(" Line").trim()
+}
+
 internal fun parseRouteEndNames(longName: String): Pair<String, String>? {
     val separators = listOf(" - ", " – ", " to ")
     for (separator in separators) {

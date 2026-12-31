@@ -71,6 +71,8 @@ class TransitCacheAndPickerTest {
     private fun sampleBoard(trainName: String) = CachedTransitBoard(
         trainName = trainName,
         trainTimes = listOf("0 min", "1 min"),
+        trainLine = "Craigieburn Line",
+        trainDestination = "Flinders Street",
         tramRoute = "57 tram",
         tramStop = "Victoria St",
         tramPlace = "Victoria St/Errol St #11",

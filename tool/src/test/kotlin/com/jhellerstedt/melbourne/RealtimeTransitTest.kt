@@ -301,6 +301,7 @@ class RealtimeTransitTest {
         val board = restored.get(-37.80876, 144.94698, "Inbound", "nme", "57", "241")
         assertEquals("Victoria St/Errol St #11", board?.tramPlace)
         assertEquals("North Melbourne Station/Dryburgh St", board?.busPlace)
+        assertEquals("Flinders Street", board?.trainDestination)
         assertEquals("Flinders Street Station", board?.tramStop)
         assertEquals("North Melbourne Station", board?.busStop)
     }
@@ -326,6 +327,8 @@ class RealtimeTransitTest {
 
     private fun sampleBoard(trainName: String = "North Melbourne") = CachedTransitBoard(
         trainName = trainName,
+        trainLine = "Craigieburn Line",
+        trainDestination = "Flinders Street",
         trainTimes = listOf("0 min", "1 min"),
         tramRoute = "57 tram",
         tramStop = "Flinders Street Station",
