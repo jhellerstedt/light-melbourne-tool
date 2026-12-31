@@ -13,6 +13,7 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 data class CachedTransitBoard(
@@ -25,6 +26,8 @@ data class CachedTransitBoard(
     val busStop: String,
     val busTimes: List<String>,
     val trainLine: String = "",
+    val tramPlace: String = "",
+    val busPlace: String = "",
 )
 
 private data class CacheEntry(
@@ -35,6 +38,7 @@ private data class CacheEntry(
     val busRouteId: String?,
     val inbound: CachedTransitBoard?,
     val outbound: CachedTransitBoard?,
+    val realtimeFetchedAtMillis: Long? = null,
 )
 
 class TransitResultCache(
@@ -53,6 +57,7 @@ class TransitResultCache(
         tramRouteId: String?,
         busRouteId: String?,
         board: CachedTransitBoard,
+        realtimeFetchedAtMillis: Long? = null,
     ) {
         val existing = entries.firstOrNull { entry ->
             matchesLocation(entry, latitude, longitude, trainStationId, tramRouteId, busRouteId)
@@ -61,7 +66,16 @@ class TransitResultCache(
         val inbound = if (direction == TravelDirection.Outbound.name) existing?.inbound else board
         val outbound = if (direction == TravelDirection.Outbound.name) board else existing?.outbound
         entries.addFirst(
-            CacheEntry(latitude, longitude, trainStationId, tramRouteId, busRouteId, inbound, outbound),
+            CacheEntry(
+                latitude,
+                longitude,
+                trainStationId,
+                tramRouteId,
+                busRouteId,
+                inbound,
+                outbound,
+                realtimeFetchedAtMillis ?: existing?.realtimeFetchedAtMillis,
+            ),
         )
         while (entries.size > maxEntries) {
             entries.removeLast()
@@ -84,6 +98,18 @@ class TransitResultCache(
         return if (direction == TravelDirection.Outbound.name) hit.outbound else hit.inbound
     }
 
+    fun realtimeFetchedAt(
+        latitude: Double,
+        longitude: Double,
+        trainStationId: String?,
+        tramRouteId: String?,
+        busRouteId: String?,
+    ): Long? {
+        return entries.firstOrNull { entry ->
+            matchesLocation(entry, latitude, longitude, trainStationId, tramRouteId, busRouteId)
+        }?.realtimeFetchedAtMillis
+    }
+
     fun encode(): String {
         val json = Json { ignoreUnknownKeys = true }
         return json.encodeToString(
@@ -97,6 +123,7 @@ class TransitResultCache(
                             put("train", entry.trainStationId)
                             put("tram", entry.tramRouteId)
                             put("bus", entry.busRouteId)
+                            entry.realtimeFetchedAtMillis?.let { put("rtAt", it) }
                             entry.inbound?.let { putBoard("in", it) }
                             entry.outbound?.let { putBoard("out", it) }
                         },
@@ -123,6 +150,7 @@ class TransitResultCache(
                     busRouteId = obj.string("bus"),
                     inbound = inbound,
                     outbound = outbound,
+                    realtimeFetchedAtMillis = obj["rtAt"]?.jsonPrimitive?.longOrNull,
                 ),
             )
         }
@@ -153,9 +181,11 @@ private fun kotlinx.serialization.json.JsonObjectBuilder.putBoard(prefix: String
     put("${prefix}TrainTimes", board.trainTimes.joinToString("|"))
     put("${prefix}TramRoute", board.tramRoute)
     put("${prefix}TramStop", board.tramStop)
+    put("${prefix}TramPlace", board.tramPlace)
     put("${prefix}TramTimes", board.tramTimes.joinToString("|"))
     put("${prefix}BusRoute", board.busRoute)
     put("${prefix}BusStop", board.busStop)
+    put("${prefix}BusPlace", board.busPlace)
     put("${prefix}BusTimes", board.busTimes.joinToString("|"))
 }
 
@@ -167,9 +197,11 @@ private fun JsonObject.readBoard(prefix: String): CachedTransitBoard? {
         trainTimes = string("${prefix}TrainTimes").orEmpty().split("|").ifEmpty { listOf("-", "-") },
         tramRoute = string("${prefix}TramRoute") ?: "tram",
         tramStop = string("${prefix}TramStop") ?: "—",
+        tramPlace = string("${prefix}TramPlace").orEmpty(),
         tramTimes = string("${prefix}TramTimes").orEmpty().split("|").ifEmpty { listOf("-", "-") },
         busRoute = string("${prefix}BusRoute") ?: "bus",
         busStop = string("${prefix}BusStop") ?: "—",
+        busPlace = string("${prefix}BusPlace").orEmpty(),
         busTimes = string("${prefix}BusTimes").orEmpty().split("|").ifEmpty { listOf("-", "-") },
     )
 }

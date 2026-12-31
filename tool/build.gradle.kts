@@ -4,6 +4,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
+import java.util.Properties
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import javax.net.ssl.SSLContext
@@ -13,6 +14,21 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
+
+fun readLocalTransitApiKey(): String {
+    fun property(file: java.io.File, name: String): String? {
+        if (!file.exists()) return null
+        val props = Properties()
+        file.inputStream().use { props.load(it) }
+        return props.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }
+    }
+    return property(rootProject.file("local/transit.properties"), "transitApiKey")
+        ?: property(rootProject.file("local.properties"), "transitApiKey")
+        ?: ""
+}
+
+fun escapeBuildConfig(value: String): String =
+    value.replace("\\", "\\\\").replace("\"", "\\\"")
 
 plugins {
     alias(libs.plugins.android.application)
@@ -42,6 +58,11 @@ android {
         targetSdk = rootProject.ext["targetSdk"] as Int
 
         manifestPlaceholders["sdkVersion"] = property("sdkVersion") as String
+        buildConfigField("String", "TRANSIT_API_KEY", "\"${escapeBuildConfig(readLocalTransitApiKey())}\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {

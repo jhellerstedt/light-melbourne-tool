@@ -6,7 +6,7 @@ The tool id is `com.jhellerstedt.melbourne`.
 
 ## What it does
 
-The home page shows current temperature and wind, next-hour temperature and wind, the current 3-hourly rain chance, and forecast clear-sky UV. Below that, inbound or outbound scheduled departures for the nearest train station, tram stop, and bus stop.
+The home page shows current temperature and wind, next-hour temperature and wind, the current 3-hourly rain chance, and UV. The current-time row uses ARPANSA’s Melbourne reading when that feed is current and ok, otherwise BOM clear-sky UV. The three-hour row stays on BOM clear-sky UV unless ARPANSA publishes a later value. Below that, inbound or outbound scheduled departures for the nearest train station, tram stop, and bus stop.
 
 Inbound means toward Flinders Street Station. Outbound means away from it. Refresh takes a fresh GPS fix, then reloads weather and departures. If a fresh fix is not available, the tool says location is unavailable.
 
@@ -14,7 +14,7 @@ Settings holds metric or imperial units, a home train station, a home tram route
 
 ## What leaves the phone
 
-Weather comes from the Bureau of Meteorology JSON API for the current GPS point. The phone does not download timetables. Metro train, tram, and bus schedules are bundled from Transport Victoria GTFS Schedule folders 2, 3, and 4, CC BY 4.0. There is no analytics.
+Weather comes from the Bureau of Meteorology JSON API for the current GPS point. Current UV comes from ARPANSA’s Melbourne detector when that reading is available. The phone does not download timetables. Metro train, tram, and bus schedules are bundled from Transport Victoria GTFS Schedule folders 2, 3, and 4, CC BY 4.0. There is no analytics.
 
 ## Building
 

@@ -22,6 +22,8 @@ case "$VARIANT" in
 esac
 
 TASK="assemble$(tr '[:lower:]' '[:upper:]' <<< "${VARIANT:0:1}")${VARIANT:1}"
+# Local sideload reads an untracked Transit key from local/transit.properties or
+# local.properties. Public CI and GitHub release builds omit the key.
 ./gradlew ":tool:$TASK"
 
 APK="$(find "tool/build/outputs/apk/$VARIANT" -name '*.apk' ! -name '*unsigned*' -print -quit)"

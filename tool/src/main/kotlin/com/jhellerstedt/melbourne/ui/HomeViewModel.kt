@@ -4,15 +4,29 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.viewModelScope
+import com.jhellerstedt.melbourne.BuildConfig
+import com.jhellerstedt.melbourne.geo.Geo
 import com.jhellerstedt.melbourne.geo.LatLon
 import com.jhellerstedt.melbourne.gtfs.CachedTransitBoard
 import com.jhellerstedt.melbourne.gtfs.HomePreferences
+import com.jhellerstedt.melbourne.gtfs.ModeBoard
 import com.jhellerstedt.melbourne.gtfs.TransitMode
 import com.jhellerstedt.melbourne.gtfs.TransitResultCache
 import com.jhellerstedt.melbourne.gtfs.TransitStore
 import com.jhellerstedt.melbourne.gtfs.TravelDirection
+import com.jhellerstedt.melbourne.gtfs.boardPlaceName
 import com.jhellerstedt.melbourne.gtfs.displayStopName
 import com.jhellerstedt.melbourne.gtfs.planModeBoard
+import com.jhellerstedt.melbourne.transit.KtorTransitHttp
+import com.jhellerstedt.melbourne.transit.RealtimeBoardMerger
+import com.jhellerstedt.melbourne.transit.RealtimeRefresh
+import com.jhellerstedt.melbourne.transit.StopIdMap
+import com.jhellerstedt.melbourne.transit.TransitApiClient
+import com.jhellerstedt.melbourne.transit.TransitQuota
+import com.jhellerstedt.melbourne.transit.TransitRouteDeparture
+import com.jhellerstedt.melbourne.transit.TransitStopMapper
+import com.jhellerstedt.melbourne.transit.decodeQuota
+import com.jhellerstedt.melbourne.transit.encodeQuota
 import com.jhellerstedt.melbourne.location.GpsFix
 import com.jhellerstedt.melbourne.location.LocationFixes
 import com.jhellerstedt.melbourne.location.awaitFreshGpsFix
@@ -20,7 +34,9 @@ import com.jhellerstedt.melbourne.location.hasFineLocationPermission
 import com.jhellerstedt.melbourne.location.releaseLocationUpdates
 import com.jhellerstedt.melbourne.location.requestLocationUpdates
 import com.jhellerstedt.melbourne.settings.MelbournePreferences
+import com.jhellerstedt.melbourne.weather.ArpansaUvClient
 import com.jhellerstedt.melbourne.weather.BomWeatherClient
+import com.jhellerstedt.melbourne.weather.withArpansaUv
 import com.jhellerstedt.melbourne.weather.MelbourneWeather
 import com.jhellerstedt.melbourne.weather.UnitSystem
 import com.jhellerstedt.melbourne.weather.formatRainChance
@@ -46,6 +62,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -64,9 +81,11 @@ data class HomeUiState(
     val trainTimes: List<String> = listOf("-", "-"),
     val tramRoute: String = "tram",
     val tramStop: String = "",
+    val tramPlace: String = "",
     val tramTimes: List<String> = listOf("-", "-"),
     val busRoute: String = "bus",
     val busStop: String = "",
+    val busPlace: String = "",
     val busTimes: List<String> = listOf("-", "-"),
     val status: String? = null,
 )
@@ -76,6 +95,7 @@ class HomeViewModel(
     private val openStore: suspend () -> TransitStore,
     stationsJson: String = "[]",
     private val weatherClient: BomWeatherClient = BomWeatherClient(parseObservationStations(stationsJson)),
+    private val arpansaClient: ArpansaUvClient = ArpansaUvClient(),
     private val awaitFix: suspend () -> GpsFix? = { awaitFreshGpsFix() },
     private val permissionGranted: suspend () -> Boolean = { hasFineLocationPermission() },
 ) : LightViewModel<Unit>() {
@@ -87,6 +107,15 @@ class HomeViewModel(
     private var refreshJob: Job? = null
     private val transitCache = TransitResultCache()
     private var cacheLoaded = false
+    private val transitHttp = KtorTransitHttp()
+    private val quotaStore = decodeQuota(null)
+    private val transitQuota = TransitQuota(quotaStore)
+    private var stopIdMap = StopIdMap(emptyMap())
+    private val transitClient = TransitApiClient(
+        apiKey = BuildConfig.TRANSIT_API_KEY,
+        http = transitHttp,
+        quota = transitQuota,
+    )
 
     override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
         super.onScreenShow(screen)
@@ -159,13 +188,20 @@ class HomeViewModel(
             }
             lastFix = fix
             loadPreferences()
+            var scheduledOnly = false
             withContext(Dispatchers.IO) {
                 ensureCacheLoaded()
                 applyCachedTransit(fix)
-                recomputeTransit(fix)
+                scheduledOnly = recomputeTransit(fix)
                 recomputeWeather(fix)
             }
-            _uiState.update { it.copy(updating = false, locationUnavailable = false, status = null) }
+            _uiState.update {
+                it.copy(
+                    updating = false,
+                    locationUnavailable = false,
+                    status = if (scheduledOnly) "scheduled" else null,
+                )
+            }
         }
     }
 
@@ -194,8 +230,7 @@ class HomeViewModel(
         _uiState.update { it.copy(units = units, direction = direction) }
     }
 
-    private suspend fun recomputeTransit(fix: GpsFix) {
-        val transit = store ?: openStore().also { store = it }
+    private suspend fun recomputeTransit(fix: GpsFix): Boolean {
         val prefs = dataStore.data.first()
         val home = HomePreferences(
             trainStationId = prefs[MelbournePreferences.HOME_TRAIN_STATION],
@@ -205,10 +240,47 @@ class HomeViewModel(
         cachedTrainStationId = home.trainStationId
         cachedTramRouteId = home.tramRouteId
         cachedBusRouteId = home.busRouteId
+        val plan = RealtimeRefresh.plan(
+            cache = transitCache,
+            latitude = fix.latitude,
+            longitude = fix.longitude,
+            home = home,
+            chosenStopIds = emptyList(),
+            stopIds = stopIdMap,
+            nowMillis = System.currentTimeMillis(),
+            hasKey = transitClient.hasKey,
+        )
+        if (plan.useCachedRealtime) {
+            val cached = transitCache.get(
+                latitude = fix.latitude,
+                longitude = fix.longitude,
+                direction = _uiState.value.direction.name,
+                trainStationId = home.trainStationId,
+                tramRouteId = home.tramRouteId,
+                busRouteId = home.busRouteId,
+            )
+            if (cached != null) {
+                applyTransitBoard(cached)
+                return false
+            }
+        }
+        val transit = store ?: openStore().also { store = it }
         val now = ZonedDateTime.now(MELBOURNE)
         val here = LatLon(fix.latitude, fix.longitude)
-        val inbound = planDirectionBoard(transit, here, home, TravelDirection.Inbound, now)
-        val outbound = planDirectionBoard(transit, here, home, TravelDirection.Outbound, now)
+        var inboundModes = planDirectionModes(transit, here, home, TravelDirection.Inbound, now)
+        var outboundModes = planDirectionModes(transit, here, home, TravelDirection.Outbound, now)
+        var live = false
+        var fetchedAt: Long? = null
+        if (transitClient.hasKey) {
+            val overlay = overlayRealtime(here, home, inboundModes, outboundModes)
+            inboundModes = overlay.inbound
+            outboundModes = overlay.outbound
+            live = overlay.live
+            fetchedAt = overlay.fetchedAtMillis
+            persistTransitState()
+        }
+        val inbound = boardsFromModes(inboundModes)
+        val outbound = boardsFromModes(outboundModes)
         transitCache.put(
             latitude = fix.latitude,
             longitude = fix.longitude,
@@ -217,6 +289,7 @@ class HomeViewModel(
             tramRouteId = home.tramRouteId,
             busRouteId = home.busRouteId,
             board = inbound,
+            realtimeFetchedAtMillis = fetchedAt,
         )
         transitCache.put(
             latitude = fix.latitude,
@@ -226,37 +299,169 @@ class HomeViewModel(
             tramRouteId = home.tramRouteId,
             busRouteId = home.busRouteId,
             board = outbound,
+            realtimeFetchedAtMillis = fetchedAt,
         )
         applyTransitBoard(if (_uiState.value.direction == TravelDirection.Outbound) outbound else inbound)
         dataStore.edit { it[MelbournePreferences.TRANSIT_CACHE] = transitCache.encode() }
+        return transitClient.hasKey && !live
     }
 
-    private fun planDirectionBoard(
+    private data class DirectionModes(
+        val train: ModeBoard,
+        val tram: ModeBoard,
+        val bus: ModeBoard,
+    )
+
+    private data class OverlayResult(
+        val inbound: DirectionModes,
+        val outbound: DirectionModes,
+        val live: Boolean,
+        val fetchedAtMillis: Long?,
+    )
+
+    private fun planDirectionModes(
         transit: TransitStore,
         here: LatLon,
         home: HomePreferences,
         direction: TravelDirection,
         now: ZonedDateTime,
-    ): CachedTransitBoard {
-        val train = planModeBoard(transit, TransitMode.Train, here, home, direction, now.toLocalDate(), now.toLocalTime())
-        val tram = planModeBoard(transit, TransitMode.Tram, here, home, direction, now.toLocalDate(), now.toLocalTime())
-        val bus = planModeBoard(transit, TransitMode.Bus, here, home, direction, now.toLocalDate(), now.toLocalTime())
+    ): DirectionModes {
+        return DirectionModes(
+            train = planModeBoard(transit, TransitMode.Train, here, home, direction, now.toLocalDate(), now.toLocalTime()),
+            tram = planModeBoard(transit, TransitMode.Tram, here, home, direction, now.toLocalDate(), now.toLocalTime()),
+            bus = planModeBoard(transit, TransitMode.Bus, here, home, direction, now.toLocalDate(), now.toLocalTime()),
+        )
+    }
+
+    private fun boardsFromModes(modes: DirectionModes): CachedTransitBoard {
+        val train = modes.train
+        val tram = modes.tram
+        val bus = modes.bus
         return CachedTransitBoard(
             trainName = train.stop?.let(::displayStopName) ?: "—",
             trainLine = train.lineLabel.orEmpty(),
             trainTimes = train.times,
             tramRoute = tram.routeLabel ?: "tram",
             tramStop = tram.lineLabel.orEmpty(),
+            tramPlace = boardPlaceName(tram.mode, tram.stop),
             tramTimes = tram.times,
             busRoute = bus.routeLabel ?: "bus",
             busStop = bus.lineLabel.orEmpty(),
+            busPlace = boardPlaceName(bus.mode, bus.stop),
             busTimes = bus.times,
         )
     }
 
+    private suspend fun overlayRealtime(
+        here: LatLon,
+        home: HomePreferences,
+        inbound: DirectionModes,
+        outbound: DirectionModes,
+    ): OverlayResult {
+        val chosen = listOfNotNull(
+            inbound.train.stop,
+            inbound.tram.stop,
+            inbound.bus.stop,
+            outbound.train.stop,
+            outbound.tram.stop,
+            outbound.bus.stop,
+        ).distinctBy { it.stopId }
+        val missing = chosen.filter { stopIdMap.globalId(it.stopId).isNullOrBlank() }
+        if (missing.isNotEmpty()) {
+            val radius = chosen.maxOfOrNull { stop ->
+                Geo.distanceMeters(here, stop.latLon()).toInt() + 80
+            }?.coerceIn(150, 1500) ?: 1500
+            val nearby = transitClient.nearbyStops(here.latitude, here.longitude, radius).orEmpty()
+            missing.forEach { stop ->
+                TransitStopMapper.map(stop, nearby)?.let { globalId ->
+                    stopIdMap = stopIdMap.plus(stop.stopId, globalId)
+                }
+            }
+        }
+        val globalIds = chosen.mapNotNull { stopIdMap.globalId(it.stopId) }.distinct()
+        val departures = if (globalIds.isEmpty()) {
+            emptyList()
+        } else {
+            transitClient.stopDepartures(globalIds).orEmpty()
+        }
+        val now = Instant.now()
+        val inboundMerged = mergeDirection(inbound, TravelDirection.Inbound, departures, now)
+        val outboundMerged = mergeDirection(outbound, TravelDirection.Outbound, departures, now)
+        val live = inboundMerged.live || outboundMerged.live
+        return OverlayResult(
+            inbound = inboundMerged.modes,
+            outbound = outboundMerged.modes,
+            live = live,
+            fetchedAtMillis = if (departures.isNotEmpty()) now.toEpochMilli() else null,
+        )
+    }
+
+    private data class MergedDirection(val modes: DirectionModes, val live: Boolean)
+
+    private fun mergeDirection(
+        modes: DirectionModes,
+        direction: TravelDirection,
+        departures: List<TransitRouteDeparture>,
+        now: Instant,
+    ): MergedDirection {
+        val train = RealtimeBoardMerger.overlay(
+            scheduled = modes.train,
+            departures = departures,
+            globalStopId = modes.train.stop?.stopId?.let(stopIdMap::globalId),
+            homeRouteShortName = null,
+            direction = direction,
+            destinationName = trainDestination(modes.train.lineLabel, direction),
+            now = now,
+        )
+        val tramRoute = modes.tram.routeLabel?.substringBefore(" ")
+        val busRoute = modes.bus.routeLabel?.substringBefore(" ")
+        val tram = RealtimeBoardMerger.overlay(
+            scheduled = modes.tram,
+            departures = departures,
+            globalStopId = modes.tram.stop?.stopId?.let(stopIdMap::globalId),
+            homeRouteShortName = tramRoute,
+            direction = direction,
+            destinationName = modes.tram.lineLabel,
+            now = now,
+        )
+        val bus = RealtimeBoardMerger.overlay(
+            scheduled = modes.bus,
+            departures = departures,
+            globalStopId = modes.bus.stop?.stopId?.let(stopIdMap::globalId),
+            homeRouteShortName = busRoute,
+            direction = direction,
+            destinationName = modes.bus.lineLabel,
+            now = now,
+        )
+        return MergedDirection(
+            modes = DirectionModes(train.board, tram.board, bus.board),
+            live = train.live || tram.live || bus.live,
+        )
+    }
+
+    private fun trainDestination(lineLabel: String?, direction: TravelDirection): String? {
+        if (direction == TravelDirection.Inbound) return "Flinders Street"
+        return lineLabel
+            ?.removeSuffix(" Line")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    }
+
+    private suspend fun persistTransitState() {
+        dataStore.edit { prefs ->
+            prefs[MelbournePreferences.TRANSIT_QUOTA] = encodeQuota(quotaStore)
+            prefs[MelbournePreferences.TRANSIT_STOP_MAP] = stopIdMap.encode()
+        }
+    }
+
     private suspend fun ensureCacheLoaded() {
         if (cacheLoaded) return
-        transitCache.decode(dataStore.data.first()[MelbournePreferences.TRANSIT_CACHE])
+        val prefs = dataStore.data.first()
+        transitCache.decode(prefs[MelbournePreferences.TRANSIT_CACHE])
+        val loadedQuota = decodeQuota(prefs[MelbournePreferences.TRANSIT_QUOTA])
+        quotaStore.monthKey = loadedQuota.monthKey
+        quotaStore.monthCount = loadedQuota.monthCount
+        stopIdMap = StopIdMap.decode(prefs[MelbournePreferences.TRANSIT_STOP_MAP])
         cacheLoaded = true
     }
 
@@ -284,9 +489,11 @@ class HomeViewModel(
                 trainTimes = board.trainTimes,
                 tramRoute = board.tramRoute,
                 tramStop = board.tramStop,
+                tramPlace = board.tramPlace,
                 tramTimes = board.tramTimes,
                 busRoute = board.busRoute,
                 busStop = board.busStop,
+                busPlace = board.busPlace,
                 busTimes = board.busTimes,
             )
         }
@@ -296,7 +503,8 @@ class HomeViewModel(
         val weather = runCatching {
             weatherClient.fetch(fix.latitude, fix.longitude)
         }.getOrNull()
-        applyWeather(weather, _uiState.value.units)
+        val arpansa = runCatching { arpansaClient.fetchMelbourne() }.getOrNull()
+        applyWeather(weather?.withArpansaUv(arpansa, Instant.now()), _uiState.value.units)
     }
 
     private fun applyWeather(weather: MelbourneWeather?, units: UnitSystem) {
@@ -330,5 +538,7 @@ class HomeViewModel(
     override fun onCleared() {
         super.onCleared()
         weatherClient.close()
+        arpansaClient.close()
+        transitHttp.close()
     }
 }

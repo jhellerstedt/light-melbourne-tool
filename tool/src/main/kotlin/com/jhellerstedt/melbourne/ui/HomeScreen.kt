@@ -14,6 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -21,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.jhellerstedt.melbourne.gtfs.SharedTransitStore
 import com.jhellerstedt.melbourne.gtfs.TravelDirection
 import com.jhellerstedt.melbourne.weather.WeatherCells
+import com.jhellerstedt.melbourne.weather.weatherClockLabels
 import com.thelightphone.sdk.InitialScreen
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
@@ -36,6 +40,7 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @InitialScreen
@@ -96,11 +101,13 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                     TransitGroup(
                         title = state.tramRoute,
                         subtitle = state.tramStop,
+                        place = state.tramPlace,
                         times = state.tramTimes,
                     )
                     TransitGroup(
                         title = state.busRoute,
                         subtitle = state.busStop,
+                        place = state.busPlace,
                         times = state.busTimes,
                     )
                     state.status?.let { message ->
@@ -138,14 +145,21 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
 
 @Composable
 private fun WeatherBox(state: HomeUiState) {
+    var labels by remember { mutableStateOf(weatherClockLabels()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            labels = weatherClockLabels()
+            delay(1_000)
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 0.75f.gridUnitsAsDp()),
         verticalArrangement = Arrangement.spacedBy(0.25f.gridUnitsAsDp()),
     ) {
-        WeatherLine("now:", state.nowWeather)
-        WeatherLine("3hr:", state.forecastWeather)
+        WeatherLine(labels.first, state.nowWeather)
+        WeatherLine(labels.second, state.forecastWeather)
     }
 }
 
@@ -215,11 +229,12 @@ private fun TransitGroup(
     title: String,
     subtitle: String?,
     times: List<String>,
+    place: String? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 0.6f.gridUnitsAsDp()),
+            .padding(vertical = 0.45f.gridUnitsAsDp()),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -233,6 +248,14 @@ private fun TransitGroup(
             if (!subtitle.isNullOrBlank()) {
                 LightText(
                     text = subtitle,
+                    variant = LightTextVariant.Detail,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!place.isNullOrBlank()) {
+                LightText(
+                    text = place,
                     variant = LightTextVariant.Detail,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

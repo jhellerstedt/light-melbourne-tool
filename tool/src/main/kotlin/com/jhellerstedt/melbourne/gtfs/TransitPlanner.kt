@@ -199,3 +199,11 @@ fun displayStopName(stop: TransitStop): String {
         .removeSuffix(" Station")
         .trim()
 }
+
+fun boardPlaceName(mode: TransitMode, stop: TransitStop?): String {
+    if (stop == null) return ""
+    return when (mode) {
+        TransitMode.Train -> ""
+        TransitMode.Tram, TransitMode.Bus -> stop.name.trim()
+    }
+}
