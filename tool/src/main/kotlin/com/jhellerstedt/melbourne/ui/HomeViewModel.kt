@@ -34,7 +34,9 @@ import com.jhellerstedt.melbourne.location.hasFineLocationPermission
 import com.jhellerstedt.melbourne.location.releaseLocationUpdates
 import com.jhellerstedt.melbourne.location.requestLocationUpdates
 import com.jhellerstedt.melbourne.settings.MelbournePreferences
+import com.jhellerstedt.melbourne.weather.ArpansaUvClient
 import com.jhellerstedt.melbourne.weather.BomWeatherClient
+import com.jhellerstedt.melbourne.weather.withArpansaUv
 import com.jhellerstedt.melbourne.weather.MelbourneWeather
 import com.jhellerstedt.melbourne.weather.UnitSystem
 import com.jhellerstedt.melbourne.weather.formatRainChance
@@ -93,6 +95,7 @@ class HomeViewModel(
     private val openStore: suspend () -> TransitStore,
     stationsJson: String = "[]",
     private val weatherClient: BomWeatherClient = BomWeatherClient(parseObservationStations(stationsJson)),
+    private val arpansaClient: ArpansaUvClient = ArpansaUvClient(),
     private val awaitFix: suspend () -> GpsFix? = { awaitFreshGpsFix() },
     private val permissionGranted: suspend () -> Boolean = { hasFineLocationPermission() },
 ) : LightViewModel<Unit>() {
@@ -500,7 +503,8 @@ class HomeViewModel(
         val weather = runCatching {
             weatherClient.fetch(fix.latitude, fix.longitude)
         }.getOrNull()
-        applyWeather(weather, _uiState.value.units)
+        val arpansa = runCatching { arpansaClient.fetchMelbourne() }.getOrNull()
+        applyWeather(weather?.withArpansaUv(arpansa, Instant.now()), _uiState.value.units)
     }
 
     private fun applyWeather(weather: MelbourneWeather?, units: UnitSystem) {
@@ -534,6 +538,7 @@ class HomeViewModel(
     override fun onCleared() {
         super.onCleared()
         weatherClient.close()
+        arpansaClient.close()
         transitHttp.close()
     }
 }
