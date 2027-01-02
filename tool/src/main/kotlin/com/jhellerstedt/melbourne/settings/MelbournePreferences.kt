@@ -11,4 +11,5 @@ object MelbournePreferences {
     val TRANSIT_CACHE = stringPreferencesKey("transit_cache")
     val TRANSIT_QUOTA = stringPreferencesKey("transit_quota")
     val TRANSIT_STOP_MAP = stringPreferencesKey("transit_stop_map")
+    val WEATHER_CACHE = stringPreferencesKey("weather_cache")
 }

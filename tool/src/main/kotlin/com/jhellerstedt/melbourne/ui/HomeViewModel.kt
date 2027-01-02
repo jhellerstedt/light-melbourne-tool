@@ -37,18 +37,14 @@ import com.jhellerstedt.melbourne.location.requestLocationUpdates
 import com.jhellerstedt.melbourne.settings.MelbournePreferences
 import com.jhellerstedt.melbourne.weather.ArpansaUvClient
 import com.jhellerstedt.melbourne.weather.BomWeatherClient
-import com.jhellerstedt.melbourne.weather.withArpansaUv
 import com.jhellerstedt.melbourne.weather.MelbourneWeather
 import com.jhellerstedt.melbourne.weather.UnitSystem
-import com.jhellerstedt.melbourne.weather.formatRainChance
-import com.jhellerstedt.melbourne.weather.formatRainMm
-import com.jhellerstedt.melbourne.weather.formatTemperature
-import com.jhellerstedt.melbourne.weather.formatUv
 import com.jhellerstedt.melbourne.weather.WeatherCells
-import com.jhellerstedt.melbourne.weather.formatWindKmh
-import com.jhellerstedt.melbourne.weather.weatherCells
+import com.jhellerstedt.melbourne.weather.WeatherOpenRefresh
 import com.jhellerstedt.melbourne.weather.parseObservationStations
 import com.jhellerstedt.melbourne.weather.unitSystemFromStorage
+import com.jhellerstedt.melbourne.weather.weatherCells
+import com.jhellerstedt.melbourne.weather.weatherCellsFor
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SimpleLightScreen
 import kotlinx.coroutines.Dispatchers
@@ -109,6 +105,21 @@ class HomeViewModel(
     private var refreshJob: Job? = null
     private val transitCache = TransitResultCache()
     private var cacheLoaded = false
+    private var weatherCacheLoaded = false
+    private val weatherRefresh = WeatherOpenRefresh(
+        loadEncoded = {
+            dataStore.data.first()[MelbournePreferences.WEATHER_CACHE]
+        },
+        saveEncoded = { encoded ->
+            dataStore.edit { it[MelbournePreferences.WEATHER_CACHE] = encoded }
+        },
+        fetchSnapshot = { latitude, longitude, _ ->
+            runCatching { weatherClient.fetchSnapshot(latitude, longitude) }.getOrNull()
+        },
+        fetchArpansa = {
+            runCatching { arpansaClient.fetchMelbourne() }.getOrNull()
+        },
+    )
     private val transitHttp = KtorTransitHttp()
     private val quotaStore = decodeQuota(null)
     private val transitQuota = TransitQuota(quotaStore)
@@ -169,6 +180,10 @@ class HomeViewModel(
                     status = "updating",
                 )
             }
+            withContext(Dispatchers.IO) {
+                loadPreferences()
+                applyCachedWeather()
+            }
             if (!permissionGranted()) {
                 _uiState.update {
                     it.copy(updating = false, permissionNeeded = true, status = "location permission needed")
@@ -189,7 +204,6 @@ class HomeViewModel(
                 return@launch
             }
             lastFix = fix
-            loadPreferences()
             var scheduledOnly = false
             withContext(Dispatchers.IO) {
                 ensureCacheLoaded()
@@ -495,12 +509,26 @@ class HomeViewModel(
         }
     }
 
+    private suspend fun applyCachedWeather() {
+        weatherCacheLoaded = true
+        val weather = weatherRefresh.cachedWeather(Instant.now()) ?: return
+        applyWeather(weather, _uiState.value.units)
+    }
+
     private suspend fun recomputeWeather(fix: GpsFix) {
-        val weather = runCatching {
-            weatherClient.fetch(fix.latitude, fix.longitude)
-        }.getOrNull()
-        val arpansa = runCatching { arpansaClient.fetchMelbourne() }.getOrNull()
-        applyWeather(weather?.withArpansaUv(arpansa, Instant.now()), _uiState.value.units)
+        val weather = weatherRefresh.refresh(fix.latitude, fix.longitude, Instant.now())
+        if (weather != null) {
+            applyWeather(weather, _uiState.value.units)
+            return
+        }
+        if (!weatherCacheLoaded) {
+            applyCachedWeather()
+        }
+        if (_uiState.value.nowWeather == weatherCells(null, null, null, null) &&
+            _uiState.value.forecastWeather == weatherCells(null, null, null, null)
+        ) {
+            applyWeather(null, _uiState.value.units)
+        }
     }
 
     private fun applyWeather(weather: MelbourneWeather?, units: UnitSystem) {
@@ -513,20 +541,11 @@ class HomeViewModel(
             }
             return
         }
+        val cells = weatherCellsFor(weather, units)
         _uiState.update {
             it.copy(
-                nowWeather = weatherCells(
-                    temp = weather.currentTempC?.let { value -> formatTemperature(value, units) },
-                    rain = weather.currentRainMm?.let(::formatRainMm),
-                    wind = weather.currentWindMps?.let { value -> formatWindKmh(value, units) },
-                    uv = weather.currentUvClearSky?.let(::formatUv),
-                ),
-                forecastWeather = weatherCells(
-                    temp = weather.nextHourTempC?.let { value -> formatTemperature(value, units) },
-                    rain = weather.rainChance3hPercent?.let(::formatRainChance),
-                    wind = weather.nextHourWindMps?.let { value -> formatWindKmh(value, units) },
-                    uv = weather.uvClearSky?.let(::formatUv),
-                ),
+                nowWeather = cells.first,
+                forecastWeather = cells.second,
             )
         }
     }

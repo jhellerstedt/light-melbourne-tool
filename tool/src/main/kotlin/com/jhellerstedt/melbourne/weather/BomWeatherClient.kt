@@ -19,6 +19,11 @@ class BomWeatherClient(
     private val client = HttpClient(OkHttp)
 
     suspend fun fetch(latitude: Double, longitude: Double, now: Instant = Instant.now()): MelbourneWeather {
+        val snapshot = fetchSnapshot(latitude, longitude)
+        return assembleWeather(snapshot.observation, snapshot.hourly, snapshot.threeHourly, now)
+    }
+
+    suspend fun fetchSnapshot(latitude: Double, longitude: Double): BomForecastSnapshot {
         val coordinate = URLEncoder.encode("\"$longitude,$latitude\"", StandardCharsets.UTF_8.name())
         val searchBody = get("$BOM_BASE/locations/places/search?coordinate=$coordinate")
         val place = parsePlaceSearch(searchBody)
@@ -41,7 +46,7 @@ class BomWeatherClient(
         val threeHourly = parseThreeHourly(
             get("$BOM_BASE/forecasts/3hourly/${place.gridX}/${place.gridY}?timezone=Australia/Melbourne"),
         )
-        return assembleWeather(observation, hourly, threeHourly, now)
+        return BomForecastSnapshot(observation, hourly, threeHourly)
     }
 
     fun close() {
